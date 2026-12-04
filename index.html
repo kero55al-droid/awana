@@ -98,6 +98,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 <main>
   <!-- الألعاب -->
   <section id="tab-games">
+    <div class="hint" id="warn-games"></div>
     <div class="rankbar" id="gRank"></div>
     <div class="panels" id="gPanels"></div>
     <div class="card" style="margin-top:12px">
@@ -114,6 +115,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 
   <!-- التلمذة -->
   <section id="tab-disc" hidden>
+    <div class="hint" id="warn-disc"></div>
     <div class="totbar" id="dSummary"></div>
     <div id="groups"></div>
     <button class="primary" id="addGroup">＋ أضف مجموعة</button>
@@ -122,6 +124,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 
   <!-- المجلس -->
   <section id="tab-majlis" hidden>
+    <div class="hint" id="warn-majlis"></div>
     <div class="rankbar" id="mRank"></div>
     <div class="panels" id="mPanels"></div>
     <div class="hint" style="text-align:center">اضغط + أو − لكل فريق. المجموع بيتحسب لوحده، والمزامنة بتبعت مجموع كل مرحلة بس.</div>
@@ -449,7 +452,16 @@ async function rpc(name,body){
   return await r.json();
  }finally{clearTimeout(tm);}
 }
+function updateStageWarns(){
+ ['games','disc','majlis'].forEach(st=>{
+  const el=$('warn-'+st);if(!el)return;
+  el.textContent=(state.syncKey&&state.role!==st)
+   ?('الجهاز ده بيبعت نقاط «'+(STAGE_NAME[state.role]||'—')+'» — نقاط «'+STAGE_NAME[st]+'» مش هتتزامن من هنا. غيّر دور الجهاز من صفحة النتيجة.')
+   :'';
+ });
+}
 function renderSyncLine(){
+ updateStageWarns();
  const el=$('syncLine');if(!el)return;
  $('roleSel').value=state.role;
  const when=state.syncAt?new Date(state.syncAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';
