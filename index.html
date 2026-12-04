@@ -144,6 +144,19 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <h3>النتيجة النهائية</h3>
       <div class="ftable" id="fTable"></div>
     </div>
+    <div class="card">
+      <h3>المزامنة بين الأجهزة</h3>
+      <div class="hint" id="syncLine">جاري التحقق…</div>
+      <div class="maxrow">دور الجهاز: <select id="roleSel">
+        <option value="view">عرض فقط</option>
+        <option value="games">الألعاب</option>
+        <option value="disc">التلمذة</option>
+        <option value="majlis">المجلس</option>
+      </select></div>
+      <button class="ghostbtn" id="btnLink">نسخ رابط المزامنة للخدّام</button>
+      <input id="syncLink" readonly dir="ltr" style="width:100%;margin-top:8px;font-size:12px;padding:7px" hidden>
+      <div class="hint">اللي بيتبعت بين الأجهزة هو مجموع نقاط كل فريق في كل مرحلة بس. أسماء الأطفال ونقاطهم ما بتطلعش من الجهاز. ابعت رابط المزامنة للخدّام بس، وماتحطوش في جروب عام.</div>
+    </div>
     <button class="primary big" id="btnWinner">🎉 إعلان الفائز</button>
     <button class="ghostbtn" id="btnNewFriday">🔁 جمعة جديدة (تصفير النقاط مع الاحتفاظ بالقوائم)</button>
   </section>
@@ -182,7 +195,8 @@ const TEAMS={
 const TKEYS=['red','green','blue','yellow'];
 const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
 const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
- deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:[],mTeam:'red'});
+ deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:[],mTeam:'red',
+ role:'view',syncKey:null,fridayId:null,shared:null,syncAt:0});
 let state=load();
 function load(){
  try{const s=JSON.parse(localStorage.getItem('awana-v1'));if(!s)return DEF();
@@ -192,9 +206,16 @@ function load(){
   d.groups=Array.isArray(s.groups)?s.groups:[];d.majlis=Array.isArray(s.majlis)?s.majlis:[];
   d.drawn=Array.isArray(s.drawn)?s.drawn:[];
   d.maxNum=(typeof s.maxNum==='number'&&s.maxNum>0)?s.maxNum:null;
+  d.role=['games','disc','majlis','view'].includes(s.role)?s.role:'view';
+  d.syncKey=(typeof s.syncKey==='string'&&s.syncKey.length>=16)?s.syncKey:null;
+  d.fridayId=(typeof s.fridayId==='string'&&s.fridayId)?s.fridayId:null;
+  d.shared=(s.shared&&typeof s.shared==='object')?s.shared:null;
+  d.syncAt=+s.syncAt||0;
   return d;}catch(e){return DEF();}
 }
-function save(){localStorage.setItem('awana-v1',JSON.stringify(state));}
+let afterSave=null;
+function save(){localStorage.setItem('awana-v1',JSON.stringify(state));if(afterSave)afterSave();}
+function saveQuiet(){localStorage.setItem('awana-v1',JSON.stringify(state));}
 const $=id=>document.getElementById(id);
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -357,19 +378,38 @@ $('mAdd').onclick=()=>{
  const pts=parseInt($('mPts').value)||0;if(pts<=0)return;
  state.majlis.push({team:state.mTeam,pts:pts,reason:$('mWhy').value.trim()});
  $('mPts').value='';$('mWhy').value='';save();renderMajlis();};
-/* ---------- النتيجة ---------- */
+/* ---------- النتيجة (من النقاط المشتركة) ---------- */
+function localStages(){
+ const o={games:{},disc:{},majlis:{}};
+ TKEYS.forEach(t=>{o.games[t]=gamesTotal(t);o.disc[t]=discTotal(t);o.majlis[t]=majlisTotal(t);});
+ return o;
+}
+function mergedStages(){
+ const loc=localStages();
+ const sh=(state.shared&&state.shared.stages)||{};
+ const out={};
+ ['games','disc','majlis'].forEach(st=>{
+  if(state.role===st||!sh[st]){out[st]=loc[st];}
+  else{out[st]={};TKEYS.forEach(t=>out[st][t]=+(sh[st][t]||0));}
+ });
+ return out;
+}
+function grandOf(ms,t){return ms.games[t]+ms.disc[t]+ms.majlis[t];}
 function renderFinal(){
- const ranked=[...TKEYS].sort((a,b)=>grandTotal(b)-grandTotal(a));
+ const ms=mergedStages();
+ const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
  $('fTable').innerHTML=`<div class="frow head"><span class="fname">الفريق</span><span class="fcol">الألعاب</span><span class="fcol">التلمذة</span><span class="fcol">المجلس</span><span class="ftot">المجموع</span></div>`
   +ranked.map((t,i)=>`<div class="frow">
    <span class="fname">${['🥇','🥈','🥉','4️⃣'][i]} <span class="dot" style="background:${TEAMS[t].color}"></span>${TEAMS[t].name}</span>
-   <span class="fcol">${gamesTotal(t)}</span><span class="fcol">${discTotal(t)}</span><span class="fcol">${majlisTotal(t)}</span>
-   <span class="ftot">${grandTotal(t)}</span></div>`).join('');
+   <span class="fcol">${ms.games[t]}</span><span class="fcol">${ms.disc[t]}</span><span class="fcol">${ms.majlis[t]}</span>
+   <span class="ftot">${grandOf(ms,t)}</span></div>`).join('');
+ renderSyncLine();
 }
 $('btnWinner').onclick=()=>{
- const ranked=[...TKEYS].sort((a,b)=>grandTotal(b)-grandTotal(a));
- const top=grandTotal(ranked[0]);
- const winners=ranked.filter(t=>grandTotal(t)===top);
+ const ms=mergedStages();
+ const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
+ const top=grandOf(ms,ranked[0]);
+ const winners=ranked.filter(t=>grandOf(ms,t)===top);
  const w=winners[0];
  $('ov').style.background=TEAMS[w].color;
  $('ovIn').innerHTML=winners.length>1
@@ -378,13 +418,135 @@ $('btnWinner').onclick=()=>{
  $('ov').style.display='flex';
  $('ovClose').onclick=()=>{$('ov').style.display='none';stopConfetti();};
  startConfetti();};
-$('btnNewFriday').onclick=()=>{
- if(!confirm('بداية جمعة جديدة؟ هتتصفّر كل النقاط (الألعاب والتلمذة والمجلس) والقوائم هتفضل زي ما هي.'))return;
+
+function clearFridayLocal(){
  TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
- state.drawn=[];
- state.majlis=[];
+ state.drawn=[];state.majlis=[];
  state.groups.forEach(g=>g.children.forEach(c=>c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null}));
- save();render();};
+}
+$('btnNewFriday').onclick=()=>{
+ if(!confirm('بداية جمعة جديدة؟ هتتصفّر كل النقاط (الألعاب والتلمذة والمجلس) والقوائم هتفضل زي ما هي. لو المزامنة شغالة، التصفير هيوصل لكل الأجهزة.'))return;
+ clearFridayLocal();
+ state.fridayId=newId();
+ save();
+ pushReset();
+ render();
+};
+
+/* ---------- المزامنة ---------- */
+const SYNC={url:'https://rxfkgcpqlvkmrhqhnrov.supabase.co/rest/v1/rpc/',
+ key:'sb_publishable_biVNnsMD9JiOvmnYWK7m7Q_cLlOCXiL'};
+let syncBusy=false,dirty=false,syncErr='',pushTimer=null,lastOk=0;
+const isStageRole=()=>['games','disc','majlis'].includes(state.role);
+const STAGE_NAME={games:'الألعاب',disc:'التلمذة',majlis:'المجلس'};
+function newId(){
+ const a=new Uint8Array(16);crypto.getRandomValues(a);
+ return [...a].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function syncHeaders(){return {'Content-Type':'application/json','apikey':SYNC.key,'Authorization':'Bearer '+SYNC.key};}
+async function rpc(name,body){
+ const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
+ try{
+  const r=await fetch(SYNC.url+name,{method:'POST',signal:ctl.signal,headers:syncHeaders(),body:JSON.stringify(body)});
+  if(!r.ok)throw new Error('http '+r.status);
+  return await r.json();
+ }finally{clearTimeout(tm);}
+}
+function renderSyncLine(){
+ const el=$('syncLine');if(!el)return;
+ $('roleSel').value=state.role;
+ const when=state.syncAt?new Date(state.syncAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';
+ let t='';
+ if(!state.syncKey)t='المزامنة مش مفعّلة. اضغط «إنشاء رابط مزامنة» وابعته للخدّام.';
+ else if(!isStageRole())t='المزامنة شغالة. اختار دور الجهاز عشان نقاط مرحلتك تتبعت وتظهر عند الكل.';
+ else if(syncErr)t='مش قادر أوصل للسيرفر ('+syncErr+'). هحاول تاني لوحدي. النقاط محفوظة على الجهاز.';
+ else t='المزامنة شغالة — الجهاز ده بيبعت نقاط «'+STAGE_NAME[state.role]+'»'+(when?' • آخر تحديث '+when:'')+'.';
+ el.textContent=t;
+ if(state.syncKey){
+  $('syncLink').hidden=false;
+  $('syncLink').value=location.origin+location.pathname+'#s='+state.syncKey;
+  $('btnLink').textContent='نسخ رابط المزامنة للخدّام';
+ }else{
+  $('syncLink').hidden=true;$('syncLink').value='';
+  $('btnLink').textContent='إنشاء رابط مزامنة';
+ }
+}
+$('roleSel').onchange=()=>{
+ state.role=$('roleSel').value;
+ save();renderSyncLine();
+ if(isStageRole())schedulePush(300);
+};
+$('btnLink').onclick=async()=>{
+ if(!state.syncKey){state.syncKey=newId();save();}
+ const link=location.origin+location.pathname+'#s='+state.syncKey;
+ renderSyncLine();
+ try{await navigator.clipboard.writeText(link);$('btnLink').textContent='اتنسخ ✓';}
+ catch(e){$('btnLink').textContent='انسخ الرابط من تحت';}
+ setTimeout(()=>renderSyncLine(),2500);
+};
+async function pull(){
+ if(!state.syncKey||syncBusy||!navigator.onLine)return;
+ syncBusy=true;
+ try{
+  const d=await rpc('awana_get',{p_key:state.syncKey});
+  if(d&&d.ok===false)throw new Error('key');
+  if(d&&typeof d==='object'){
+   if(d.friday&&state.fridayId&&d.friday!==state.fridayId){
+    state.fridayId=d.friday;clearFridayLocal();
+   }else if(d.friday&&!state.fridayId){state.fridayId=d.friday;}
+   state.shared=d;state.syncAt=Date.now();lastOk=Date.now();syncErr='';
+   saveQuiet();
+   if(curTab==='final')renderFinal();else renderSyncLine();
+  }
+ }catch(e){syncErr=e.message||'net';}
+ syncBusy=false;
+}
+async function push(){
+ if(!state.syncKey||!isStageRole()||syncBusy||!navigator.onLine)return;
+ syncBusy=true;dirty=false;
+ try{
+  const cur=await rpc('awana_get',{p_key:state.syncKey});
+  const doc=(cur&&typeof cur==='object'&&cur.ok!==false)?cur:{v:1,stages:{}};
+  doc.v=1;doc.stages=doc.stages||{};
+  if(!state.fridayId)state.fridayId=newId();
+  doc.friday=state.fridayId;
+  const loc=localStages();
+  doc.stages[state.role]={red:loc[state.role].red,green:loc[state.role].green,blue:loc[state.role].blue,yellow:loc[state.role].yellow,at:Date.now()};
+  const r=await rpc('awana_put',{p_key:state.syncKey,p_doc:doc});
+  if(!r||r.ok!==true)throw new Error('put');
+  state.shared=doc;state.syncAt=Date.now();syncErr='';saveQuiet();
+  if(curTab==='final')renderFinal();else renderSyncLine();
+ }catch(e){dirty=true;syncErr=e.message||'net';}
+ syncBusy=false;
+}
+async function pushReset(){
+ if(!state.syncKey)return;
+ try{
+  const z={red:0,green:0,blue:0,yellow:0,at:Date.now()};
+  const doc={v:1,friday:state.fridayId,stages:{games:{...z},disc:{...z},majlis:{...z}}};
+  const r=await rpc('awana_put',{p_key:state.syncKey,p_doc:doc});
+  if(r&&r.ok===true){state.shared=doc;state.syncAt=Date.now();syncErr='';saveQuiet();}
+ }catch(e){syncErr=e.message||'net';}
+ renderSyncLine();
+}
+function schedulePush(ms){
+ dirty=true;
+ clearTimeout(pushTimer);
+ pushTimer=setTimeout(()=>{if(dirty)push();},ms||1500);
+}
+afterSave=()=>{if(isStageRole())schedulePush(1500);};
+function syncTick(){
+ if(!state.syncKey||!navigator.onLine)return;
+ pull();
+ if(dirty)push();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncTick();});
+window.addEventListener('online',()=>{syncTick();});
+window.addEventListener('hashchange',()=>{readHash();});
+function readHash(){
+ const m=(location.hash||'').match(/#s=([a-f0-9]{16,})/i);
+ if(m){state.syncKey=m[1];if(!state.fridayId)state.fridayId=newId();saveQuiet();renderSyncLine();syncTick();}
+}
 
 /* ---------- قصاصات الاحتفال ---------- */
 let cfAnim=null;
@@ -404,7 +566,12 @@ function stopConfetti(){if(cfAnim)cancelAnimationFrame(cfAnim);cfAnim=null;}
 
 /* ---------- تشغيل ---------- */
 $('todayLine').textContent='برنامج الجمعة • '+new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+readHash();
+if(!state.fridayId)state.fridayId=newId();
 render();
+renderSyncLine();
+syncTick();
+setInterval(syncTick,12000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
