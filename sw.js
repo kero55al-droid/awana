@@ -1,4 +1,4 @@
-const CACHE='awana-v2';
+const CACHE='awana-v3';
 const CORE=['./','index.html','manifest.json','icon.svg'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
