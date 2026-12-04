@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#37474f">
+<title>أوانا</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--red:#e74c3c;--green:#27ae60;--blue:#2e86de;--yellow:#f1c40f;--ink:#263238;--bg:#f4f5f7;--muted:#7a8791}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:#37474f;color:#fff;padding:14px 16px 12px;text-align:center}
+header h1{margin:0;font-size:26px;letter-spacing:.5px}
+header .sub{font-size:13px;opacity:.85;margin-top:3px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #ddd;z-index:60}
+nav button{flex:1;border:0;background:none;padding:9px 2px 8px;font-size:13px;color:var(--muted);font-family:inherit;border-top:3px solid transparent}
+nav button.active{color:#37474f;font-weight:700;border-top-color:#37474f}
+main{padding:12px;max-width:560px;margin:0 auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card h3{margin:0 0 10px;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:0;border-radius:20px;padding:7px 13px;font-size:14px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer}
+.chip.ghosty{opacity:.45}
+.rankbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.rankbar .rk{border-radius:10px;padding:6px 10px;font-size:14px;font-weight:700;color:#fff}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gpanel{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.gp-head{padding:9px 10px;color:#fff;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.gp-head .tot{font-size:20px}
+.gp-btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px}
+.gp-btns button{min-height:48px;font-size:19px;font-weight:800;border:1.5px solid #ddd;background:#fafafa;border-radius:10px;font-family:inherit;color:var(--ink)}
+.gp-tools{display:flex;gap:7px;padding:0 10px 10px}
+.gp-tools button{flex:1;min-height:38px;border-radius:9px;border:1.5px solid #ddd;background:#fff;font-family:inherit;font-size:14px;font-weight:700;color:var(--muted)}
+.gpanel.deduct .gp-tools .dedswitch{background:#c62828;border-color:#c62828;color:#fff}
+.gpanel.deduct .gp-btns button{color:#c62828;border-color:#ef9a9a}
+.primary{width:100%;min-height:50px;border:0;border-radius:12px;background:#37474f;color:#fff;font-size:17px;font-weight:800;font-family:inherit;margin-top:10px}
+.ghostbtn{width:100%;min-height:44px;border:1.5px solid #ccc;border-radius:12px;background:#fff;color:var(--muted);font-size:15px;font-weight:700;font-family:inherit;margin-top:8px}
+.big{font-size:20px;min-height:56px}
+.picked{font-size:56px;font-weight:900;text-align:center;padding:12px 0 4px;min-height:84px}
+.picked small{display:block;font-size:15px;font-weight:400;color:var(--muted)}
+.played{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.played .pl{border-radius:8px;padding:4px 9px;font-size:13px;font-weight:700;background:#eceff1;border:1px solid #cfd8dc;color:var(--ink)}
+.kidrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.kidrow input.num{width:64px;text-align:center}
+.kidrow input.nm{flex:1}
+.kidrow .del{border:0;background:#ffebee;color:#c62828;border-radius:8px;width:36px;height:38px;font-weight:800}
+input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px solid #d5dbdf;border-radius:9px;background:#fff;color:var(--ink)}
+.tc-head{border-radius:10px;padding:8px 12px;color:#fff;font-weight:800;display:flex;justify-content:space-between;margin-bottom:10px}
+.dk{border:1.5px solid #eceff1;border-radius:12px;padding:9px;margin-bottom:8px}
+.dk-top{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+.dk-name{font-weight:700}
+.dk-total{margin-inline-start:auto;font-weight:800;color:#37474f}
+.dk-del{border:0;background:#ffebee;color:#c62828;border-radius:8px;width:30px;height:30px;font-weight:800}
+.dk-scores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dk-scores label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.dk-scores input{width:100%;text-align:center;padding:7px 4px;font-size:15px}
+.gtop{display:flex;gap:6px;margin-bottom:10px}
+.gtop input{flex:1;min-width:0}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+.mrow .why{color:var(--muted);font-size:13px}
+.ftable .frow{display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid #eee;font-size:14px}
+.ftable .frow.head{font-weight:800;color:var(--muted);font-size:12px}
+.fname{flex:1.4;font-weight:800;display:flex;align-items:center;gap:6px}
+.fcol{flex:1;text-align:center}
+.ftot{flex:1;text-align:center;font-weight:900}
+#ov{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;text-align:center}
+#ov h2{font-size:34px;margin:10px 0 4px;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+#ov p{font-size:19px;margin:4px 0}
+#ov button{margin-top:18px;border:0;border-radius:12px;padding:12px 30px;font-size:17px;font-weight:800;font-family:inherit;background:rgba(255,255,255,.92);color:#333}
+#ovCv{position:absolute;inset:0;width:100%;height:100%}
+#ovIn{position:relative;z-index:2}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:90;display:none;align-items:flex-end;justify-content:center}
+.modal .sheet{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px;max-height:78vh;overflow:auto}
+.numgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.numgrid button{min-height:46px;border-radius:10px;border:1.5px solid #d5dbdf;background:#fafafa;font-size:16px;font-weight:800;font-family:inherit}
+.hint{font-size:13px;color:var(--muted);margin:6px 0}
+.totbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.totbar .tb{border-radius:10px;padding:6px 10px;font-size:14px;font-weight:800;color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>أوانا</h1>
+  <div class="sub" id="todayLine"></div>
+</header>
+
+<main>
+  <!-- الألعاب -->
+  <section id="tab-games">
+    <div class="rankbar" id="gRank"></div>
+    <div class="panels" id="gPanels"></div>
+    <div class="card" style="margin-top:12px">
+      <h3>مين يلعب؟ 🎲</h3>
+      <div class="chips" id="pkTeams"></div>
+      <div class="picked" id="pkNum">؟</div>
+      <button class="primary" id="pkNext">التالي</button>
+      <div class="hint">اضغط على أي رقم اتلعب عشان يرجع تاني. من صفحة «الفرق» تقدر تزود أو تعدّل أرقام الفريق.</div>
+      <div class="played" id="pkPlayed"></div>
+      <button class="ghostbtn" id="pkReset">لعبة جديدة (تصفير الاختيار)</button>
+    </div>
+  </section>
+
+  <!-- التلمذة -->
+  <section id="tab-disc" hidden>
+    <div class="totbar" id="dSummary"></div>
+    <div id="groups"></div>
+    <button class="primary" id="addGroup">＋ أضف مجموعة</button>
+    <div class="hint" style="text-align:center">كل مجموعة ليها اسم سفر من الكتاب المقدس واسم الخادم. كل طفل: تسميع من 300، الكتاب المقدس من 100، السلوك من 100، الحضور من 100.</div>
+  </section>
+
+  <!-- المجلس -->
+  <section id="tab-majlis" hidden>
+    <div class="totbar" id="mSummary"></div>
+    <div class="card">
+      <h3>نقاط المجلس</h3>
+      <div class="chips" id="mTeams"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input id="mPts" type="number" min="0" placeholder="النقاط" style="width:110px;text-align:center">
+        <input id="mWhy" type="text" placeholder="السبب (اختياري)" style="flex:1">
+      </div>
+      <button class="primary" id="mAdd">أضف النقاط</button>
+    </div>
+    <div class="card" id="mListCard" hidden>
+      <h3>النقاط المضافة</h3>
+      <div id="mList"></div>
+    </div>
+  </section>
+
+  <!-- النتيجة -->
+  <section id="tab-final" hidden>
+    <div class="card">
+      <h3>النتيجة النهائية</h3>
+      <div class="ftable" id="fTable"></div>
+    </div>
+    <button class="primary big" id="btnWinner">🎉 إعلان الفائز</button>
+    <button class="ghostbtn" id="btnNewFriday">🔁 جمعة جديدة (تصفير النقاط مع الاحتفاظ بالقوائم)</button>
+  </section>
+
+  <!-- الفرق -->
+  <section id="tab-teams" hidden>
+    <div class="hint">قائمة كل فريق. الرقم هو اللي بيتم الاختيار به في الألعاب، والاسم اختياري. تقدر تعدّلها كل جمعة.</div>
+    <div id="roster"></div>
+  </section>
+</main>
+
+<nav id="tabs">
+  <button data-tab="games" class="active">🎯 الألعاب</button>
+  <button data-tab="disc">📖 التلمذة</button>
+  <button data-tab="majlis">🎤 المجلس</button>
+  <button data-tab="final">🏆 النتيجة</button>
+  <button data-tab="teams">👥 الفرق</button>
+</nav>
+
+<!-- إعلان الفائز -->
+<div id="ov"><canvas id="ovCv"></canvas><div id="ovIn"></div></div>
+
+<!-- اختيار طفل لمجموعة التلمذة -->
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h3 style="margin-top:0">أضف طفل للمجموعة</h3>
+    <div class="chips" id="moTeams"></div>
+    <div class="numgrid" id="moNums"></div>
+    <button class="ghostbtn" id="moClose">إغلاق</button>
+  </div>
+</div>
+<script>
+const TEAMS={
+ red:{name:'الأحمر',color:'#e74c3c'},
+ green:{name:'الأخضر',color:'#27ae60'},
+ blue:{name:'الأزرق',color:'#2e86de'},
+ yellow:{name:'الأصفر',color:'#f1c40f'}
+};
+const TKEYS=['red','green','blue','yellow'];
+const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
+const DEF=()=>({teams:{red:{children:[]},green:{children:[]},blue:{children:[]},yellow:{children:[]}},
+ games:{red:[],green:[],blue:[],yellow:[]},played:{red:[],green:[],blue:[],yellow:[]},
+ deduct:{red:false,green:false,blue:false,yellow:false},pickerTeam:'red',groups:[],majlis:[],mTeam:'red'});
+let state=load();
+function load(){
+ try{const s=JSON.parse(localStorage.getItem('awana-v1'));if(!s)return DEF();
+  const d=DEF();Object.assign(d,s);
+  TKEYS.forEach(t=>{d.teams[t]=(s.teams&&s.teams[t])||{children:[]};if(!Array.isArray(d.teams[t].children))d.teams[t].children=[];
+   d.games[t]=Array.isArray(s.games&&s.games[t])?s.games[t]:[];
+   d.played[t]=Array.isArray(s.played&&s.played[t])?s.played[t]:[];
+   d.deduct[t]=!!(s.deduct&&s.deduct[t]);});
+  d.groups=Array.isArray(s.groups)?s.groups:[];d.majlis=Array.isArray(s.majlis)?s.majlis:[];
+  return d;}catch(e){return DEF();}
+}
+function save(){localStorage.setItem('awana-v1',JSON.stringify(state));}
+const $=id=>document.getElementById(id);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const gamesTotal=t=>sum(state.games[t]);
+const scoreOf=c=>FIELDS.reduce((x,f)=>x+(+c.scores[f[0]]||0),0);
+const discTotal=t=>sum(state.groups.flatMap(g=>g.children.filter(c=>c.team===t).map(scoreOf)));
+const majlisTotal=t=>sum(state.majlis.filter(m=>m.team===t).map(m=>m.pts));
+const grandTotal=t=>gamesTotal(t)+discTotal(t)+majlisTotal(t);
+function teamChip(t,extra){return `<button class="chip" data-team="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}${extra||''}</button>`;}
+
+/* ---------- التبويبات ---------- */
+let curTab='games';
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+ curTab=b.dataset.tab;
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
+ ['games','disc','majlis','final','teams'].forEach(k=>$('tab-'+k).hidden=(k!==curTab));
+ render();
+});
+function render(){
+ if(curTab==='games')renderGames();
+ else if(curTab==='disc')renderDisc();
+ else if(curTab==='majlis')renderMajlis();
+ else if(curTab==='final')renderFinal();
+ else renderRoster();
+}
+
+/* ---------- الألعاب ---------- */
+function renderGames(){
+ const ranked=[...TKEYS].sort((a,b)=>gamesTotal(b)-gamesTotal(a));
+ $('gRank').innerHTML=ranked.map((t,i)=>`<span class="rk" style="background:${TEAMS[t].color}">${['🥇','🥈','🥉','4️⃣'][i]} ${TEAMS[t].name}: ${gamesTotal(t)}</span>`).join('');
+ $('gPanels').innerHTML=TKEYS.map(t=>`
+  <div class="gpanel ${state.deduct[t]?'deduct':''}" id="gp-${t}">
+   <div class="gp-head" style="background:${TEAMS[t].color}"><span>${TEAMS[t].name}</span><span class="tot" id="tot-${t}">${gamesTotal(t)}</span></div>
+   <div class="gp-btns">${[50,100,150,200].map(v=>`<button data-add="${t}:${v}">${v}</button>`).join('')}</div>
+   <div class="gp-tools">
+    <button class="dedswitch" data-ded="${t}">${state.deduct[t]?'الخصم شغال ⛔':'خصم'}</button>
+    <button data-undo="${t}" ${state.games[t].length?'':'disabled'}>تراجع ↩</button>
+   </div>
+  </div>`).join('');
+ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
+  const [t,v]=b.dataset.add.split(':');const d=state.deduct[t]?-1:1;
+  state.games[t].push(d*(+v));save();renderGames();});
+ document.querySelectorAll('[data-ded]').forEach(b=>b.onclick=()=>{
+  state.deduct[b.dataset.ded]=!state.deduct[b.dataset.ded];save();renderGames();});
+ document.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{
+  state.games[b.dataset.undo].pop();save();renderGames();});
+ renderPicker();
+}
+function pool(t){const p=state.played[t];return state.teams[t].children.map(c=>c.num).filter(n=>!p.includes(n));}
+function renderPicker(){
+ $('pkTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${state.pickerTeam===t?'':'ghosty'}" data-pk="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name} (${pool(t).length})</button>`).join('');
+ document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{state.pickerTeam=b.dataset.pk;state.lastPicked=null;$('pkNum').innerHTML='؟';save();renderPicker();});
+ const t=state.pickerTeam;
+ const pl=state.played[t].slice().sort((a,b)=>a-b);
+ $('pkPlayed').innerHTML=pl.length?pl.map(n=>`<button class="pl" data-ret="${n}">✓ ${n}</button>`).join(''):'';
+ document.querySelectorAll('[data-ret]').forEach(b=>b.onclick=()=>{
+  state.played[t]=state.played[t].filter(n=>n!==+b.dataset.ret);save();renderPicker();});
+}
+$('pkNext').onclick=()=>{
+ const t=state.pickerTeam,p=pool(t);
+ if(!p.length){$('pkNum').innerHTML='<small>كل أطفال الفريق لعبوا 👏</small>🎉';return;}
+ const n=p[Math.floor(Math.random()*p.length)];
+ state.played[t].push(n);save();
+ const kid=state.teams[t].children.find(c=>c.num===n);
+ $('pkNum').innerHTML=`${n}${kid&&kid.name?`<small>${esc(kid.name)}</small>`:''}`;
+ renderPicker();};
+$('pkReset').onclick=()=>{TKEYS.forEach(t=>state.played[t]=[]);save();$('pkNum').innerHTML='؟';renderPicker();};
+/* ---------- التلمذة ---------- */
+function renderDisc(){
+ $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
+ $('groups').innerHTML=state.groups.map((g,gi)=>`
+  <div class="card">
+   <div class="gtop">
+    <input data-gbook="${gi}" value="${esc(g.book)}" placeholder="اسم السفر / الكتاب">
+    <input data-gserv="${gi}" value="${esc(g.servant)}" placeholder="اسم الخادم">
+    <button class="dk-del" data-gdel="${gi}" title="حذف المجموعة">🗑</button>
+   </div>
+   ${g.children.map((c,ci)=>`
+    <div class="dk">
+     <div class="dk-top">
+      <span class="dot" style="background:${TEAMS[c.team].color}"></span>
+      <b>#${c.num}</b><span class="dk-name">${esc(c.name)||''}</span>
+      <span class="dk-total" id="dkt-${gi}-${ci}">${scoreOf(c)}/600</span>
+      <button class="dk-del" data-kdel="${gi}:${ci}">✕</button>
+     </div>
+     <div class="dk-scores">
+      ${FIELDS.map(f=>`<label>${f[1]}<input type="number" min="0" max="${f[2]}" inputmode="numeric" data-score="${gi}:${ci}:${f[0]}" value="${c.scores[f[0]]===null||c.scores[f[0]]===undefined?'':c.scores[f[0]]}" placeholder="/${f[2]}"></label>`).join('')}
+     </div>
+    </div>`).join('')}
+   <button class="ghostbtn" data-kadd="${gi}">＋ أضف طفل</button>
+  </div>`).join('');
+ document.querySelectorAll('[data-gbook]').forEach(i=>i.onchange=()=>{state.groups[+i.dataset.gbook].book=i.value.trim();save();});
+ document.querySelectorAll('[data-gserv]').forEach(i=>i.onchange=()=>{state.groups[+i.dataset.gserv].servant=i.value.trim();save();});
+ document.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=()=>{
+  if(confirm('تحذف المجموعة كلها؟')){state.groups.splice(+b.dataset.gdel,1);save();renderDisc();}});
+ document.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{
+  const [gi,ci]=b.dataset.kdel.split(':').map(Number);state.groups[gi].children.splice(ci,1);save();renderDisc();});
+ document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openModal(+b.dataset.kadd));
+ document.querySelectorAll('[data-score]').forEach(i=>{
+  i.addEventListener('input',()=>{
+   const [gi,ci,f]=i.dataset.score.split(':');const c=state.groups[+gi].children[+ci];
+   const cap=FIELDS.find(x=>x[0]===f)[2];
+   let v=i.value===''?null:Math.max(0,Math.min(cap,parseInt(i.value)||0));
+   c.scores[f]=v;save();
+   $('dkt-'+gi+'-'+ci).textContent=scoreOf(c)+'/600';
+   $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');});
+  i.addEventListener('change',()=>{const [gi,ci,f]=i.dataset.score.split(':');
+   const cap=FIELDS.find(x=>x[0]===f)[2];const c=state.groups[+gi].children[+ci];
+   if(c.scores[f]!==null&&+i.value>cap){c.scores[f]=cap;i.value=cap;save();
+    $('dkt-'+gi+'-'+ci).textContent=scoreOf(c)+'/600';}});});
+}
+$('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
+
+/* نافذة اختيار طفل */
+let moGroup=null,moTeam='red';
+function openModal(gi){moGroup=gi;moTeam='red';$('modal').style.display='flex';renderModal();}
+function renderModal(){
+ $('moTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${moTeam===t?'':'ghosty'}" data-mo="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}</button>`).join('');
+ document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{moTeam=b.dataset.mo;renderModal();});
+ const inGroups=new Set(state.groups.flatMap(g=>g.children.map(c=>c.team+':'+c.num)));
+ const kids=state.teams[moTeam].children.slice().sort((a,b)=>a.num-b.num);
+ $('moNums').innerHTML=kids.length?kids.map(c=>{
+  const taken=inGroups.has(moTeam+':'+c.num);
+  return `<button data-pick="${c.num}" ${taken?'disabled style="opacity:.35"':''}>${c.num}${c.name?`<br><small>${esc(c.name)}</small>`:''}</button>`;}).join('')
+  :'<div class="hint" style="grid-column:1/-1">مفيش أطفال في الفريق ده. ضيفهم من صفحة «الفرق» الأول.</div>';
+ document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+  const num=+b.dataset.pick;const kid=state.teams[moTeam].children.find(c=>c.num===num);
+  state.groups[moGroup].children.push({team:moTeam,num:num,name:kid?kid.name||'':'',scores:{tasmi3:null,kitab:null,solouk:null,hodour:null}});
+  save();$('modal').style.display='none';renderDisc();});
+}
+$('moClose').onclick=()=>$('modal').style.display='none';
+
+/* ---------- المجلس ---------- */
+function renderMajlis(){
+ $('mSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${majlisTotal(t)}</span>`).join('');
+ $('mTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${state.mTeam===t?'':'ghosty'}" data-mt="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}</button>`).join('');
+ document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{state.mTeam=b.dataset.mt;save();renderMajlis();});
+ $('mListCard').hidden=!state.majlis.length;
+ $('mList').innerHTML=state.majlis.map((m,i)=>`
+  <div class="mrow"><span class="dot" style="background:${TEAMS[m.team].color}"></span>
+   <b>+${m.pts}</b> ${TEAMS[m.team].name} <span class="why">${esc(m.reason)||''}</span>
+   <button class="dk-del" style="margin-inline-start:auto" data-mdel="${i}">✕</button></div>`).join('');
+ document.querySelectorAll('[data-mdel]').forEach(b=>b.onclick=()=>{state.majlis.splice(+b.dataset.mdel,1);save();renderMajlis();});
+}
+$('mAdd').onclick=()=>{
+ const pts=parseInt($('mPts').value)||0;if(pts<=0)return;
+ state.majlis.push({team:state.mTeam,pts:pts,reason:$('mWhy').value.trim()});
+ $('mPts').value='';$('mWhy').value='';save();renderMajlis();};
+/* ---------- النتيجة ---------- */
+function renderFinal(){
+ const ranked=[...TKEYS].sort((a,b)=>grandTotal(b)-grandTotal(a));
+ $('fTable').innerHTML=`<div class="frow head"><span class="fname">الفريق</span><span class="fcol">الألعاب</span><span class="fcol">التلمذة</span><span class="fcol">المجلس</span><span class="ftot">المجموع</span></div>`
+  +ranked.map((t,i)=>`<div class="frow">
+   <span class="fname">${['🥇','🥈','🥉','4️⃣'][i]} <span class="dot" style="background:${TEAMS[t].color}"></span>${TEAMS[t].name}</span>
+   <span class="fcol">${gamesTotal(t)}</span><span class="fcol">${discTotal(t)}</span><span class="fcol">${majlisTotal(t)}</span>
+   <span class="ftot">${grandTotal(t)}</span></div>`).join('');
+}
+$('btnWinner').onclick=()=>{
+ const ranked=[...TKEYS].sort((a,b)=>grandTotal(b)-grandTotal(a));
+ const top=grandTotal(ranked[0]);
+ const winners=ranked.filter(t=>grandTotal(t)===top);
+ const w=winners[0];
+ $('ov').style.background=TEAMS[w].color;
+ $('ovIn').innerHTML=winners.length>1
+  ?`<h2>تعادل! 🤝</h2><p>${winners.map(t=>'الفريق '+TEAMS[t].name).join(' و ')}</p><p>${top} نقطة</p><button id="ovClose">إغلاق</button>`
+  :`<div style="font-size:64px">🏆</div><h2>الفريق ${TEAMS[w].name} كسب!</h2><p>مبروك يا أبطال 🎉</p><p>${top} نقطة</p><button id="ovClose">إغلاق</button>`;
+ $('ov').style.display='flex';
+ $('ovClose').onclick=()=>{$('ov').style.display='none';stopConfetti();};
+ startConfetti();};
+$('btnNewFriday').onclick=()=>{
+ if(!confirm('بداية جمعة جديدة؟ هتتصفّر كل النقاط (الألعاب والتلمذة والمجلس) والقوائم هتفضل زي ما هي.'))return;
+ TKEYS.forEach(t=>{state.games[t]=[];state.played[t]=[];state.deduct[t]=false;});
+ state.majlis=[];
+ state.groups.forEach(g=>g.children.forEach(c=>c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null}));
+ save();render();};
+
+/* ---------- الفرق ---------- */
+function renderRoster(){
+ $('roster').innerHTML=TKEYS.map(t=>{
+  const kids=state.teams[t].children.slice().sort((a,b)=>a.num-b.num);
+  return `<div class="card">
+   <div class="tc-head" style="background:${TEAMS[t].color}"><span>فريق ${TEAMS[t].name}</span><span>${kids.length} طفل</span></div>
+   ${kids.map((c)=>{const ci=state.teams[t].children.indexOf(c);return `
+    <div class="kidrow">
+     <input class="num" type="number" min="1" inputmode="numeric" value="${c.num}" data-rnum="${t}:${ci}">
+     <input class="nm" type="text" value="${esc(c.name)}" placeholder="الاسم (اختياري)" data-rnm="${t}:${ci}">
+     <button class="del" data-rdel="${t}:${ci}">✕</button>
+    </div>`;}).join('')}
+   <button class="ghostbtn" data-radd="${t}">＋ أضف طفل</button>
+  </div>`;}).join('');
+ document.querySelectorAll('[data-radd]').forEach(b=>b.onclick=()=>{
+  const t=b.dataset.radd;const arr=state.teams[t].children;
+  const mx=arr.reduce((m,c)=>Math.max(m,c.num),0);
+  arr.push({num:mx+1,name:''});save();renderRoster();});
+ document.querySelectorAll('[data-rnum]').forEach(i=>i.onchange=()=>{
+  const [t,ci]=i.dataset.rnum.split(':');const v=parseInt(i.value);
+  const arr=state.teams[t].children;
+  if(!v||v<1||arr.some((c,x)=>x!==+ci&&c.num===v)){alert('الرقم ده موجود قبل كده في الفريق أو مش صحيح');renderRoster();return;}
+  arr[+ci].num=v;
+  state.played[t]=state.played[t].filter(n=>arr.some(c=>c.num===n));
+  save();renderRoster();});
+ document.querySelectorAll('[data-rnm]').forEach(i=>i.onchange=()=>{
+  const [t,ci]=i.dataset.rnm.split(':');state.teams[t].children[+ci].name=i.value.trim();save();});
+ document.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{
+  const [t,ci]=b.dataset.rdel.split(':');const n=state.teams[t].children[+ci].num;
+  state.teams[t].children.splice(+ci,1);
+  state.played[t]=state.played[t].filter(x=>x!==n);
+  save();renderRoster();});
+}
+
+/* ---------- قصاصات الاحتفال ---------- */
+let cfAnim=null;
+function startConfetti(){
+ const cv=$('ovCv'),ctx=cv.getContext('2d');
+ cv.width=innerWidth;cv.height=innerHeight;
+ const cols=['#ffffff','#f1c40f','#37474f','#ffd700','#eeeeee'];
+ const ps=Array.from({length:120},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height,
+  w:6+Math.random()*6,h:8+Math.random()*8,c:cols[Math.floor(Math.random()*cols.length)],
+  v:2+Math.random()*3,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.2}));
+ function step(){ctx.clearRect(0,0,cv.width,cv.height);
+  ps.forEach(p=>{p.y+=p.v;p.r+=p.vr;if(p.y>cv.height+20)p.y=-20;
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();});
+  cfAnim=requestAnimationFrame(step);}
+ step();}
+function stopConfetti(){if(cfAnim)cancelAnimationFrame(cfAnim);cfAnim=null;}
+
+/* ---------- تشغيل ---------- */
+$('todayLine').textContent='برنامج الجمعة • '+new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
