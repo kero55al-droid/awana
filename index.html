@@ -498,7 +498,7 @@ async function pull(){
    saveQuiet();
    if(curTab==='final')renderFinal();else renderSyncLine();
   }
- }catch(e){syncErr=e.message||'net';}
+ }catch(e){syncErr=e.message||'net';renderSyncLine();}
  syncBusy=false;
 }
 async function push(){
@@ -516,7 +516,7 @@ async function push(){
   if(!r||r.ok!==true)throw new Error('put');
   state.shared=doc;state.syncAt=Date.now();syncErr='';saveQuiet();
   if(curTab==='final')renderFinal();else renderSyncLine();
- }catch(e){dirty=true;syncErr=e.message||'net';}
+ }catch(e){dirty=true;syncErr=e.message||'net';renderSyncLine();}
  syncBusy=false;
 }
 async function pushReset(){
@@ -535,10 +535,10 @@ function schedulePush(ms){
  pushTimer=setTimeout(()=>{if(dirty)push();},ms||1500);
 }
 afterSave=()=>{if(isStageRole())schedulePush(1500);};
-function syncTick(){
+async function syncTick(){
  if(!state.syncKey||!navigator.onLine)return;
- pull();
- if(dirty)push();
+ await pull();
+ if(dirty)await push();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncTick();});
 window.addEventListener('online',()=>{syncTick();});
