@@ -96,6 +96,15 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
  clip-path:polygon(2% 9%,9% 3%,20% 7%,32% 2%,45% 6%,58% 1%,70% 7%,82% 3%,93% 8%,99% 4%,98% 22%,100% 39%,97% 55%,99% 72%,96% 88%,99% 96%,86% 92%,72% 98%,58% 93%,44% 98%,30% 93%,16% 98%,4% 93%,0 78%,3% 60%,0 42%,3% 24%)}
 .torn:active{transform:translateY(3px)}
 .torn.small{font-size:22px;padding:18px 14px}
+.attbar{display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 10px}
+.attbar .ab{border-radius:10px;padding:5px 9px;font-size:12px;font-weight:800;background:#f4f5f7;border:1px solid #eceff1;color:var(--ink)}
+.attbar .ab.tot{background:#e8f5e9;border-color:#c8e6c9;color:#2e7d32}
+.gatt{display:flex;gap:6px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.gatt .sm{font-size:12px;font-weight:800;color:var(--muted);background:#f4f5f7;border-radius:8px;padding:3px 8px}
+.attrow{display:flex;gap:6px;margin-top:6px}
+.attrow button{flex:1;min-height:36px;border-radius:9px;border:1.5px solid #e0e0e0;background:#fff;font-family:inherit;font-size:13px;font-weight:800;color:var(--muted)}
+.attrow button.on.in{background:#e8f5e9;border-color:#27ae60;color:#1b5e20}
+.attrow button.on.out{background:#ffebee;border-color:#e74c3c;color:#b71c1c}
 .chipst{display:inline-block;margin-top:7px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid transparent}
 .chipst.ok{background:#e8f5e9;color:#2e7d32;border-color:#c8e6c9}
 .chipst.busy{background:#fff8e1;color:#a16207;border-color:#ffe0a3}
@@ -165,6 +174,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <section id="tab-disc" hidden>
     <div class="hint" id="warn-disc"></div>
     <div class="totbar" id="dSummary"></div>
+    <div class="attbar" id="dAttBar"></div>
     <div id="groups"></div>
     <button class="primary" id="addGroup">＋ أضف مجموعة</button>
     <div class="hint" style="text-align:center">كل مجموعة ليها اسم سفر من الكتاب المقدس واسم الخادم. كل طفل: تسميع من 300، الكتاب المقدس من 100، السلوك من 100، الحضور من 100.</div>
@@ -368,7 +378,24 @@ $('pkReset').onclick=()=>{state.drawn=[];save();$('pkNum').innerHTML='؟';render
 function kidTaken(team,num,skipG,skipC){
  return state.groups.some((g,gi)=>g.children.some((c,ci)=>c.team===team&&+c.num===+num&&!(gi===skipG&&ci===skipC)));
 }
+function attStats(){
+ const tot={in:0,out:0,none:0},per={};
+ TKEYS.forEach(t=>per[t]={in:0,total:0});
+ state.groups.forEach(g=>g.children.forEach(c=>{
+  const k=c.att==='in'?'in':(c.att==='out'?'out':'none');
+  tot[k]++;
+  if(per[c.team]){per[c.team].total++;if(k==='in')per[c.team].in++;}
+ }));
+ return {tot,per};
+}
+function renderAttBar(){
+ const el=$('dAttBar');if(!el)return;
+ const a=attStats();
+ el.innerHTML=`<span class="ab tot">حاضر ${a.tot.in} • غائب ${a.tot.out} • لم يُسجَّل ${a.tot.none}</span>`
+  +TKEYS.map(t=>`<span class="ab" style="border-color:${TEAMS[t].color}">${TEAMS[t].name}: ${a.per[t].in}/${a.per[t].total}</span>`).join('');
+}
 function renderDisc(){
+ renderAttBar();
  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
  $('groups').innerHTML=state.groups.map((g,gi)=>`
   <div class="card">
@@ -377,6 +404,8 @@ function renderDisc(){
     <input data-gserv="${gi}" value="${esc(g.servant)}" placeholder="اسم الخادم">
     <button class="dk-del" data-gdel="${gi}" title="حذف المجموعة">🗑</button>
    </div>
+   ${(()=>{const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
+     return `<div class="gatt"><span class="sm">حاضر ${a.in}</span><span class="sm">غائب ${a.out}</span><span class="sm">لم يُسجَّل ${a.none}</span></div>`;})()}
    ${g.children.map((c,ci)=>`
     <div class="dk">
      <div class="dk-top">
@@ -389,6 +418,10 @@ function renderDisc(){
      <div class="dk-scores">
       ${FIELDS.map(f=>`<label>${f[1]}<input type="number" min="0" max="${f[2]}" inputmode="numeric" data-score="${gi}:${ci}:${f[0]}" value="${c.scores[f[0]]===null||c.scores[f[0]]===undefined?'':c.scores[f[0]]}" placeholder="/${f[2]}"></label>`).join('')}
      </div>
+     <div class="attrow">
+      <button class="${c.att==='in'?'on in':''}" data-att="${gi}:${ci}:in">حاضر</button>
+      <button class="${c.att==='out'?'on out':''}" data-att="${gi}:${ci}:out">غائب</button>
+     </div>
     </div>`).join('')}
    <button class="ghostbtn" data-kadd="${gi}">＋ أضف طفل</button>
   </div>`).join('');
@@ -399,6 +432,11 @@ function renderDisc(){
  document.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{
   const [gi,ci]=b.dataset.kdel.split(':').map(Number);state.groups[gi].children.splice(ci,1);save();renderDisc();});
  document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openModal(+b.dataset.kadd));
+ document.querySelectorAll('[data-att]').forEach(b=>b.onclick=()=>{
+  const [gi,ci,val]=b.dataset.att.split(':');
+  const c=state.groups[+gi].children[+ci];
+  c.att=(c.att===val)?null:val;
+  save();renderDisc();});
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
   if(!v||v<1||kidTaken(c.team,v,gi,ci)){alert('الرقم ده موجود قبل كده أو مش صحيح');i.value=c.num;return;}
@@ -431,7 +469,7 @@ $('moAdd').onclick=()=>{
  const num=parseInt($('moNum').value);
  if(!num||num<1){alert('اكتب رقم الطفل الأول');return;}
  if(kidTaken(moTeam,num,-1,-1)){alert('الطفل ده (نفس الفريق ونفس الرقم) موجود قبل كده في مجموعة');return;}
- state.groups[moGroup].children.push({team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null}});
+ state.groups[moGroup].children.push({team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
  save();$('modal').style.display='none';renderDisc();};
 $('moClose').onclick=()=>$('modal').style.display='none';
 
@@ -500,7 +538,7 @@ $('btnWinner').onclick=()=>{
 function clearFridayLocal(){
  TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
  state.drawn=[];state.majlis={red:[],green:[],blue:[],yellow:[]};
- state.groups.forEach(g=>g.children.forEach(c=>c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null}));
+ state.groups.forEach(g=>g.children.forEach(c=>{c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null};c.att=null;}));
 }
 $('btnNewFriday').onclick=()=>{
  if(!confirm('بداية جمعة جديدة؟ هتتصفّر كل النقاط (الألعاب والتلمذة والمجلس) والقوائم هتفضل زي ما هي. لو المزامنة شغالة، التصفير هيوصل لكل الأجهزة.'))return;
