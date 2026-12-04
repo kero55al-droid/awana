@@ -150,7 +150,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     </div>
 
     <div id="gamesDraw" hidden>
-      <button class="backbtn" data-gsub="home">↩ رجوع للألعاب</button>
+      <button class="backbtn" data-gback="1">↩ رجوع للألعاب</button>
       <div class="card" style="margin-top:10px">
         <h3>السحب 🎲</h3>
         <div class="maxrow">أكبر رقم موجود في الفرق: <input id="maxNum" type="number" min="1" inputmode="numeric"></div>
@@ -164,7 +164,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     </div>
 
     <div id="gamesScores" hidden>
-      <button class="backbtn" data-gsub="home">↩ رجوع للألعاب</button>
+      <button class="backbtn" data-gback="1">↩ رجوع للألعاب</button>
       <div class="rankbar" id="gRank"></div>
       <div class="panels" id="gPanels"></div>
     </div>
@@ -198,7 +198,6 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <h3>إنت قائد إيه؟</h3>
       <div class="hint" id="syncLine">جاري التحقق…</div>
       <div class="maxrow"><select id="roleSel">
-        <option value="view">👀 مشاهدة</option>
         <option value="games">🎯 ألعاب</option>
         <option value="disc">📖 تلمذة</option>
         <option value="majlis">🎤 مجلس</option>
@@ -224,12 +223,11 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 <div class="modal" id="roleSheet">
   <div class="sheet">
     <h3 style="margin-top:0">إنت قائد إيه؟</h3>
-    <div class="hint">اختار مرحلتك عشان نقاطها توصل لباقي الأجهزة.</div>
+    <div class="hint">اختار مرحلتك، والبرنامج هيفتح على القسم بتاعك.</div>
     <div class="rolesel">
       <button data-role="games">🎯 ألعاب</button>
       <button data-role="disc">📖 تلمذة</button>
       <button data-role="majlis">🎤 مجلس</button>
-      <button data-role="view">👀 مشاهدة</button>
     </div>
   </div>
 </div>
@@ -296,23 +294,37 @@ function teamChip(t,extra){return `<button class="chip" data-team="${t}" style="
 /* ---------- التبويبات ---------- */
 let curTab='home';
 let gsub='home';
-function setGsub(v){gsub=v;renderGames();window.scrollTo(0,0);}
+function allowedTab(k){return !state.rolePicked||k==='home'||k==='final'||k===state.role;}
+function applyRole(){
+ document.querySelectorAll('#tabs button').forEach(b=>{b.hidden=!allowedTab(b.dataset.tab);});
+ document.querySelectorAll('.homebtns [data-go]').forEach(b=>{b.hidden=!allowedTab(b.dataset.go);});
+}
+function applyNav(k,sub){
+ curTab=allowedTab(k)?k:'home';
+ gsub=(curTab==='games')?(sub||'home'):'home';
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===curTab));
+ ['home','games','disc','majlis','final'].forEach(t=>$('tab-'+t).hidden=(t!==curTab));
+ applyRole();render();window.scrollTo(0,0);
+}
+function go(k,sub){
+ if(k===curTab&&(k!=='games'||(sub||'home')===gsub))return;
+ applyNav(k,sub);
+ try{history.pushState({k:curTab,gsub:gsub},'');}catch(e){}
+}
+function setGsub(v){
+ if(v===gsub)return;
+ gsub=v;renderGames();window.scrollTo(0,0);
+ try{history.pushState({k:curTab,gsub:gsub},'');}catch(e){}
+}
 document.querySelectorAll('[data-gsub]').forEach(b=>b.onclick=()=>setGsub(b.dataset.gsub));
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
- curTab=b.dataset.tab;
- if(curTab==='games')gsub='home';
- document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
- ['home','games','disc','majlis','final'].forEach(k=>$('tab-'+k).hidden=(k!==curTab));
- render();
+document.querySelectorAll('[data-gback]').forEach(b=>b.onclick=()=>{
+ if(history.state&&history.state.k)history.back();else setGsub('home');
 });
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
- const k=b.dataset.go;
- curTab=k;
- if(k==='games')gsub='home';
- document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===k));
- ['home','games','disc','majlis','final'].forEach(t=>$('tab-'+t).hidden=(t!==k));
- render();
- window.scrollTo(0,0);
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab,'home'));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,'home'));
+window.addEventListener('popstate',e=>{
+ const st=e.state||{k:'home',gsub:'home'};
+ applyNav(st.k||'home',st.gsub||'home');
 });
 function render(){
  if(curTab==='home'){renderSyncLine();return;}
@@ -594,7 +606,9 @@ function updateChip(){
 $('roleSel').onchange=()=>{
  state.role=$('roleSel').value;
  state.rolePicked=true;
- save();renderSyncLine();render();
+ save();renderSyncLine();
+ applyRole();
+ if(!allowedTab(curTab)){applyNav('home');try{history.pushState({k:curTab,gsub:gsub},'');}catch(e){}}else render();
  if(isStageRole())schedulePush(300);
 };
 function openRoleSheet(){
@@ -602,7 +616,9 @@ function openRoleSheet(){
  document.querySelectorAll('#roleSheet [data-role]').forEach(b=>b.onclick=()=>{
   state.role=b.dataset.role;state.rolePicked=true;
   $('roleSheet').style.display='none';
-  save();renderSyncLine();render();
+  save();renderSyncLine();
+  applyRole();applyNav(state.role);
+  try{history.pushState({k:curTab,gsub:gsub},'');}catch(e){}
   if(isStageRole())schedulePush(300);
  });
 }
@@ -686,6 +702,8 @@ function stopConfetti(){if(cfAnim)cancelAnimationFrame(cfAnim);cfAnim=null;}
 /* ---------- تشغيل ---------- */
 $('todayLine').textContent='برنامج الجمعة • '+new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
 if(!state.fridayId)state.fridayId=newId();
+try{history.replaceState({k:'home',gsub:'home'},'');}catch(e){}
+applyRole();
 render();
 renderSyncLine();
 updateChip();
