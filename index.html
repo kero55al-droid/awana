@@ -96,6 +96,9 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
  clip-path:polygon(2% 9%,9% 3%,20% 7%,32% 2%,45% 6%,58% 1%,70% 7%,82% 3%,93% 8%,99% 4%,98% 22%,100% 39%,97% 55%,99% 72%,96% 88%,99% 96%,86% 92%,72% 98%,58% 93%,44% 98%,30% 93%,16% 98%,4% 93%,0 78%,3% 60%,0 42%,3% 24%)}
 .torn:active{transform:translateY(3px)}
 .torn.small{font-size:22px;padding:18px 14px}
+.backbtn{border:0;background:#fff;color:#b45309;font-family:inherit;font-weight:900;font-size:16px;
+ padding:12px 16px;border-radius:12px;margin:8px 0 4px;box-shadow:0 2px 0 rgba(130,60,0,.2);cursor:pointer}
+.backbtn:active{transform:translateY(2px)}
 </style>
 </head>
 <body>
@@ -121,17 +124,32 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <!-- الألعاب -->
   <section id="tab-games" hidden>
     <div class="hint" id="warn-games"></div>
-    <div class="rankbar" id="gRank"></div>
-    <div class="panels" id="gPanels"></div>
-    <div class="card" style="margin-top:12px">
-      <h3>السحب 🎲</h3>
-      <div class="maxrow">أكبر رقم موجود في الفرق: <input id="maxNum" type="number" min="1" inputmode="numeric"></div>
-      <div class="picked" id="pkNum">؟</div>
-      <button class="primary" id="pkNext">اسحب رقم</button>
-      <button class="ghostbtn" id="pkUndo">تراجع عن آخر رقم ↩</button>
-      <div class="hint">كل الفرق بتلعب نفس اللعبة في نفس الوقت، فالسحب واحد لكل الأرقام من 1 لحد أكبر رقم. اضغط على أي رقم اتسحب عشان يرجع تاني.</div>
-      <div class="played" id="pkPlayed"></div>
-      <button class="ghostbtn" id="pkReset">لعبة جديدة (تصفير السحب)</button>
+
+    <div id="gamesHome">
+      <div class="homebtns" style="margin-top:6px">
+        <button class="torn" data-gsub="draw">قائد الألعاب</button>
+        <button class="torn" data-gsub="scores">تسجيل الدرجات</button>
+      </div>
+    </div>
+
+    <div id="gamesDraw" hidden>
+      <button class="backbtn" data-gsub="home">↩ رجوع للألعاب</button>
+      <div class="card" style="margin-top:10px">
+        <h3>السحب 🎲</h3>
+        <div class="maxrow">أكبر رقم موجود في الفرق: <input id="maxNum" type="number" min="1" inputmode="numeric"></div>
+        <div class="picked" id="pkNum">؟</div>
+        <button class="primary" id="pkNext">اسحب رقم</button>
+        <button class="ghostbtn" id="pkUndo">تراجع عن آخر رقم ↩</button>
+        <div class="hint">كل الفرق بتلعب نفس اللعبة في نفس الوقت، فالسحب واحد لكل الأرقام من 1 لحد أكبر رقم. اضغط على أي رقم اتسحب عشان يرجع تاني.</div>
+        <div class="played" id="pkPlayed"></div>
+        <button class="ghostbtn" id="pkReset">لعبة جديدة (تصفير السحب)</button>
+      </div>
+    </div>
+
+    <div id="gamesScores" hidden>
+      <button class="backbtn" data-gsub="home">↩ رجوع للألعاب</button>
+      <div class="rankbar" id="gRank"></div>
+      <div class="panels" id="gPanels"></div>
     </div>
   </section>
 
@@ -248,8 +266,12 @@ function teamChip(t,extra){return `<button class="chip" data-team="${t}" style="
 
 /* ---------- التبويبات ---------- */
 let curTab='home';
+let gsub='home';
+function setGsub(v){gsub=v;renderGames();window.scrollTo(0,0);}
+document.querySelectorAll('[data-gsub]').forEach(b=>b.onclick=()=>setGsub(b.dataset.gsub));
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  curTab=b.dataset.tab;
+ if(curTab==='games')gsub='home';
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
  ['home','games','disc','majlis','final'].forEach(k=>$('tab-'+k).hidden=(k!==curTab));
  render();
@@ -257,6 +279,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
  const k=b.dataset.go;
  curTab=k;
+ if(k==='games')gsub='home';
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===k));
  ['home','games','disc','majlis','final'].forEach(t=>$('tab-'+t).hidden=(t!==k));
  render();
@@ -272,6 +295,11 @@ function render(){
 
 /* ---------- الألعاب ---------- */
 function renderGames(){
+ $('gamesHome').hidden=(gsub!=='home');
+ $('gamesDraw').hidden=(gsub!=='draw');
+ $('gamesScores').hidden=(gsub!=='scores');
+ if(gsub==='home')return;
+ if(gsub==='draw'){renderPicker();return;}
  const ranked=[...TKEYS].sort((a,b)=>gamesTotal(b)-gamesTotal(a));
  $('gRank').innerHTML=ranked.map((t,i)=>`<span class="rk" style="background:${TEAMS[t].color}">${['🥇','🥈','🥉','4️⃣'][i]} ${TEAMS[t].name}: ${gamesTotal(t)}</span>`).join('');
  $('gPanels').innerHTML=TKEYS.map(t=>`
@@ -290,7 +318,6 @@ function renderGames(){
   state.deduct[b.dataset.ded]=!state.deduct[b.dataset.ded];save();renderGames();});
  document.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{
   state.games[b.dataset.undo].pop();save();renderGames();});
- renderPicker();
 }
 function renderPicker(){
  const mx=effMax();
