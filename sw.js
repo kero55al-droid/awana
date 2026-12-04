@@ -1,5 +1,5 @@
-const CACHE='awana-v1';
-const CORE=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
+const CACHE='awana-v2';
+const CORE=['./','index.html','manifest.json','icon.svg'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
 });
