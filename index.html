@@ -107,6 +107,13 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .attrow button{flex:1;min-height:36px;border-radius:9px;border:1.5px solid #e0e0e0;background:#fff;font-family:inherit;font-size:13px;font-weight:800;color:var(--muted)}
 .attrow button.on.in{background:#e8f5e9;border-color:#27ae60;color:#1b5e20}
 .attrow button.on.out{background:#ffebee;border-color:#e74c3c;color:#b71c1c}
+.gpanel{position:relative}
+.pop{position:absolute;top:4px;left:50%;font-weight:900;font-size:19px;pointer-events:none;z-index:5;
+ animation:popup .9s ease-out forwards;text-shadow:0 1px 3px rgba(255,255,255,.95)}
+@keyframes popup{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}
+ 18%{opacity:1;transform:translate(-50%,-2px) scale(1.15)}
+ 100%{opacity:0;transform:translate(-50%,-34px) scale(1)}}
+.gp-btns button.tap{background:#ffd8a8;border-color:#f07c1c;transform:scale(.93)}
 .hrow{display:flex;flex-direction:column;gap:3px;width:100%;text-align:right;border:1px solid #eceff1;background:#fafafa;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-family:inherit;color:var(--ink)}
 .hrow .hd{font-size:12px;color:var(--muted);font-weight:800}
 .hrow .hw{font-size:15px;font-weight:900}
@@ -361,6 +368,14 @@ function render(){
 }
 
 /* ---------- الألعاب ---------- */
+function tapFeedback(sel,panelId,txt,color){
+ const b=document.querySelector(sel);
+ if(b){b.classList.add('tap');setTimeout(()=>{if(b.isConnected)b.classList.remove('tap');},400);}
+ const p=document.getElementById(panelId);
+ if(p){const sp=document.createElement('span');sp.className='pop';sp.textContent=txt;
+  if(color)sp.style.color=color;p.appendChild(sp);setTimeout(()=>sp.remove(),900);}
+ try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}
+}
 function renderGames(){
  $('gamesHome').hidden=(gsub!=='home');
  $('gamesDraw').hidden=(gsub!=='draw');
@@ -380,7 +395,8 @@ function renderGames(){
   </div>`).join('');
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
   const [t,v]=b.dataset.add.split(':');const d=state.deduct[t]?-1:1;
-  state.games[t].push(d*(+v));save();renderGames();});
+  state.games[t].push(d*(+v));save();renderGames();
+  tapFeedback('[data-add="'+t+':'+v+'"]','gp-'+t,(d>0?'+':'−')+v,d>0?'#2e7d32':'#c62828');});
  document.querySelectorAll('[data-ded]').forEach(b=>b.onclick=()=>{
   state.deduct[b.dataset.ded]=!state.deduct[b.dataset.ded];save();renderGames();});
  document.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{
@@ -517,7 +533,7 @@ function renderMajlis(){
  const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
  $('mRank').innerHTML=ranked.map((t,i)=>`<span class="rk" style="background:${TEAMS[t].color}">${['🥇','🥈','🥉','4️⃣'][i]} ${TEAMS[t].name}: ${grandOf(ms,t)} — أ ${ms.games[t]} • ت ${ms.disc[t]} • م ${ms.majlis[t]}</span>`).join('');
  $('mPanels').innerHTML=TKEYS.map(t=>`
-  <div class="gpanel">
+  <div class="gpanel" id="mp-${t}">
    <div class="gp-head" style="background:${TEAMS[t].color}"><span>${TEAMS[t].name}</span><span class="tot" id="mtot-${t}">${majlisTotal(t)}</span></div>
    <div class="gp-btns">
     ${[50,100].map(v=>`<button data-madd="${t}:${v}">+${v}</button>`).join('')}
@@ -527,7 +543,8 @@ function renderMajlis(){
   </div>`).join('');
  document.querySelectorAll('[data-madd]').forEach(b=>b.onclick=()=>{
   const [t,v]=b.dataset.madd.split(':');
-  state.majlis[t]=state.majlis[t]||[];state.majlis[t].push(+v);save();renderMajlis();});
+  state.majlis[t]=state.majlis[t]||[];state.majlis[t].push(+v);save();renderMajlis();
+  tapFeedback('[data-madd="'+t+':'+v+'"]','mp-'+t,(+v>0?'+':'−')+Math.abs(+v),(+v>0?'#2e7d32':'#c62828'));});
  document.querySelectorAll('[data-mundo]').forEach(b=>b.onclick=()=>{
   const t=b.dataset.mundo;if(!(state.majlis[t]||[]).length)return;
   state.majlis[t].pop();save();renderMajlis();});
@@ -811,4 +828,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-</html>
+ </html>
