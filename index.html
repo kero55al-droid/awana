@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#37474f">
 <title>أوانا</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--red:#e74c3c;--green:#27ae60;--blue:#2e86de;--yellow:#f1c40f;--ink:#263238;--bg:#f4f5f7;--muted:#7a8791}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -78,6 +78,13 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .numgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .numgrid button{min-height:46px;border-radius:10px;border:1.5px solid #d5dbdf;background:#fafafa;font-size:16px;font-weight:800;font-family:inherit}
 .hint{font-size:13px;color:var(--muted);margin:6px 0}
+.maxrow{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700;font-size:15px}
+.maxrow input{width:84px;text-align:center}
+.dk-top input.num2{width:52px;text-align:center;padding:5px 2px}
+.dk-top input.nm2{flex:1;min-width:0;padding:5px 8px}
+.mo-row{display:flex;gap:8px;margin-top:10px}
+.mo-row input{min-width:0;flex:1}
+.mo-row input.mn{flex:0 0 90px;text-align:center}
 .totbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .totbar .tb{border-radius:10px;padding:6px 10px;font-size:14px;font-weight:800;color:#fff}
 </style>
@@ -94,13 +101,14 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     <div class="rankbar" id="gRank"></div>
     <div class="panels" id="gPanels"></div>
     <div class="card" style="margin-top:12px">
-      <h3>مين يلعب؟ 🎲</h3>
-      <div class="chips" id="pkTeams"></div>
+      <h3>السحب 🎲</h3>
+      <div class="maxrow">أكبر رقم موجود في الفرق: <input id="maxNum" type="number" min="1" inputmode="numeric"></div>
       <div class="picked" id="pkNum">؟</div>
-      <button class="primary" id="pkNext">التالي</button>
-      <div class="hint">اضغط على أي رقم اتلعب عشان يرجع تاني. من صفحة «الفرق» تقدر تزود أو تعدّل أرقام الفريق.</div>
+      <button class="primary" id="pkNext">اسحب رقم</button>
+      <button class="ghostbtn" id="pkUndo">تراجع عن آخر رقم ↩</button>
+      <div class="hint">كل الفرق بتلعب نفس اللعبة في نفس الوقت، فالسحب واحد لكل الأرقام من 1 لحد أكبر رقم. اضغط على أي رقم اتسحب عشان يرجع تاني.</div>
       <div class="played" id="pkPlayed"></div>
-      <button class="ghostbtn" id="pkReset">لعبة جديدة (تصفير الاختيار)</button>
+      <button class="ghostbtn" id="pkReset">لعبة جديدة (تصفير السحب)</button>
     </div>
   </section>
 
@@ -139,12 +147,6 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     <button class="primary big" id="btnWinner">🎉 إعلان الفائز</button>
     <button class="ghostbtn" id="btnNewFriday">🔁 جمعة جديدة (تصفير النقاط مع الاحتفاظ بالقوائم)</button>
   </section>
-
-  <!-- الفرق -->
-  <section id="tab-teams" hidden>
-    <div class="hint">قائمة كل فريق. الرقم هو اللي بيتم الاختيار به في الألعاب، والاسم اختياري. تقدر تعدّلها كل جمعة.</div>
-    <div id="roster"></div>
-  </section>
 </main>
 
 <nav id="tabs">
@@ -152,18 +154,21 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <button data-tab="disc">📖 التلمذة</button>
   <button data-tab="majlis">🎤 المجلس</button>
   <button data-tab="final">🏆 النتيجة</button>
-  <button data-tab="teams">👥 الفرق</button>
 </nav>
 
 <!-- إعلان الفائز -->
 <div id="ov"><canvas id="ovCv"></canvas><div id="ovIn"></div></div>
 
-<!-- اختيار طفل لمجموعة التلمذة -->
+<!-- إضافة طفل لمجموعة التلمذة -->
 <div class="modal" id="modal">
   <div class="sheet">
     <h3 style="margin-top:0">أضف طفل للمجموعة</h3>
     <div class="chips" id="moTeams"></div>
-    <div class="numgrid" id="moNums"></div>
+    <div class="mo-row">
+      <input id="moNum" class="mn" type="number" min="1" inputmode="numeric" placeholder="الرقم">
+      <input id="moName" type="text" placeholder="الاسم (اختياري)">
+    </div>
+    <button class="primary" id="moAdd">أضف</button>
     <button class="ghostbtn" id="moClose">إغلاق</button>
   </div>
 </div>
@@ -176,18 +181,17 @@ const TEAMS={
 };
 const TKEYS=['red','green','blue','yellow'];
 const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
-const DEF=()=>({teams:{red:{children:[]},green:{children:[]},blue:{children:[]},yellow:{children:[]}},
- games:{red:[],green:[],blue:[],yellow:[]},played:{red:[],green:[],blue:[],yellow:[]},
- deduct:{red:false,green:false,blue:false,yellow:false},pickerTeam:'red',groups:[],majlis:[],mTeam:'red'});
+const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
+ deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:[],mTeam:'red'});
 let state=load();
 function load(){
  try{const s=JSON.parse(localStorage.getItem('awana-v1'));if(!s)return DEF();
   const d=DEF();Object.assign(d,s);
-  TKEYS.forEach(t=>{d.teams[t]=(s.teams&&s.teams[t])||{children:[]};if(!Array.isArray(d.teams[t].children))d.teams[t].children=[];
-   d.games[t]=Array.isArray(s.games&&s.games[t])?s.games[t]:[];
-   d.played[t]=Array.isArray(s.played&&s.played[t])?s.played[t]:[];
+  TKEYS.forEach(t=>{d.games[t]=Array.isArray(s.games&&s.games[t])?s.games[t]:[];
    d.deduct[t]=!!(s.deduct&&s.deduct[t]);});
   d.groups=Array.isArray(s.groups)?s.groups:[];d.majlis=Array.isArray(s.majlis)?s.majlis:[];
+  d.drawn=Array.isArray(s.drawn)?s.drawn:[];
+  d.maxNum=(typeof s.maxNum==='number'&&s.maxNum>0)?s.maxNum:null;
   return d;}catch(e){return DEF();}
 }
 function save(){localStorage.setItem('awana-v1',JSON.stringify(state));}
@@ -199,6 +203,8 @@ const scoreOf=c=>FIELDS.reduce((x,f)=>x+(+c.scores[f[0]]||0),0);
 const discTotal=t=>sum(state.groups.flatMap(g=>g.children.filter(c=>c.team===t).map(scoreOf)));
 const majlisTotal=t=>sum(state.majlis.filter(m=>m.team===t).map(m=>m.pts));
 const grandTotal=t=>gamesTotal(t)+discTotal(t)+majlisTotal(t);
+const maxKidNum=()=>state.groups.flatMap(g=>g.children).reduce((m,c)=>Math.max(m,+c.num||0),0);
+const effMax=()=>state.maxNum||maxKidNum()||20;
 function teamChip(t,extra){return `<button class="chip" data-team="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}${extra||''}</button>`;}
 
 /* ---------- التبويبات ---------- */
@@ -206,15 +212,14 @@ let curTab='games';
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  curTab=b.dataset.tab;
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
- ['games','disc','majlis','final','teams'].forEach(k=>$('tab-'+k).hidden=(k!==curTab));
+ ['games','disc','majlis','final'].forEach(k=>$('tab-'+k).hidden=(k!==curTab));
  render();
 });
 function render(){
  if(curTab==='games')renderGames();
  else if(curTab==='disc')renderDisc();
  else if(curTab==='majlis')renderMajlis();
- else if(curTab==='final')renderFinal();
- else renderRoster();
+ else renderFinal();
 }
 
 /* ---------- الألعاب ---------- */
@@ -239,26 +244,36 @@ function renderGames(){
   state.games[b.dataset.undo].pop();save();renderGames();});
  renderPicker();
 }
-function pool(t){const p=state.played[t];return state.teams[t].children.map(c=>c.num).filter(n=>!p.includes(n));}
 function renderPicker(){
- $('pkTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${state.pickerTeam===t?'':'ghosty'}" data-pk="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name} (${pool(t).length})</button>`).join('');
- document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{state.pickerTeam=b.dataset.pk;state.lastPicked=null;$('pkNum').innerHTML='؟';save();renderPicker();});
- const t=state.pickerTeam;
- const pl=state.played[t].slice().sort((a,b)=>a-b);
+ const mx=effMax();
+ if(document.activeElement!==$('maxNum'))$('maxNum').value=mx;
+ state.drawn=state.drawn.filter(n=>n<=mx);
+ const pl=state.drawn.slice().sort((a,b)=>a-b);
  $('pkPlayed').innerHTML=pl.length?pl.map(n=>`<button class="pl" data-ret="${n}">✓ ${n}</button>`).join(''):'';
  document.querySelectorAll('[data-ret]').forEach(b=>b.onclick=()=>{
-  state.played[t]=state.played[t].filter(n=>n!==+b.dataset.ret);save();renderPicker();});
+  state.drawn=state.drawn.filter(n=>n!==+b.dataset.ret);save();renderPicker();});
+ save();
 }
+$('maxNum').addEventListener('change',()=>{
+ const v=parseInt($('maxNum').value);
+ state.maxNum=(v&&v>0)?v:null;
+ save();renderPicker();});
 $('pkNext').onclick=()=>{
- const t=state.pickerTeam,p=pool(t);
- if(!p.length){$('pkNum').innerHTML='<small>كل أطفال الفريق لعبوا 👏</small>🎉';return;}
- const n=p[Math.floor(Math.random()*p.length)];
- state.played[t].push(n);save();
- const kid=state.teams[t].children.find(c=>c.num===n);
- $('pkNum').innerHTML=`${n}${kid&&kid.name?`<small>${esc(kid.name)}</small>`:''}`;
+ const mx=effMax();
+ const pool=[];for(let n=1;n<=mx;n++)if(!state.drawn.includes(n))pool.push(n);
+ if(!pool.length){$('pkNum').innerHTML='<small>كل الأرقام اتسحبت 👏</small>🎉';return;}
+ const n=pool[Math.floor(Math.random()*pool.length)];
+ state.drawn.push(n);save();
+ $('pkNum').innerHTML=`${n}`;
  renderPicker();};
-$('pkReset').onclick=()=>{TKEYS.forEach(t=>state.played[t]=[]);save();$('pkNum').innerHTML='؟';renderPicker();};
+$('pkUndo').onclick=()=>{
+ if(!state.drawn.length)return;
+ state.drawn.pop();save();$('pkNum').innerHTML='؟';renderPicker();};
+$('pkReset').onclick=()=>{state.drawn=[];save();$('pkNum').innerHTML='؟';renderPicker();};
 /* ---------- التلمذة ---------- */
+function kidTaken(team,num,skipG,skipC){
+ return state.groups.some((g,gi)=>g.children.some((c,ci)=>c.team===team&&+c.num===+num&&!(gi===skipG&&ci===skipC)));
+}
 function renderDisc(){
  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
  $('groups').innerHTML=state.groups.map((g,gi)=>`
@@ -272,7 +287,8 @@ function renderDisc(){
     <div class="dk">
      <div class="dk-top">
       <span class="dot" style="background:${TEAMS[c.team].color}"></span>
-      <b>#${c.num}</b><span class="dk-name">${esc(c.name)||''}</span>
+      <input class="num2" type="number" min="1" inputmode="numeric" value="${c.num}" data-knum="${gi}:${ci}">
+      <input class="nm2" type="text" value="${esc(c.name)}" placeholder="الاسم (اختياري)" data-knm="${gi}:${ci}">
       <span class="dk-total" id="dkt-${gi}-${ci}">${scoreOf(c)}/600</span>
       <button class="dk-del" data-kdel="${gi}:${ci}">✕</button>
      </div>
@@ -289,6 +305,12 @@ function renderDisc(){
  document.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{
   const [gi,ci]=b.dataset.kdel.split(':').map(Number);state.groups[gi].children.splice(ci,1);save();renderDisc();});
  document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openModal(+b.dataset.kadd));
+ document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
+  const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
+  if(!v||v<1||kidTaken(c.team,v,gi,ci)){alert('الرقم ده موجود قبل كده أو مش صحيح');i.value=c.num;return;}
+  c.num=v;save();});
+ document.querySelectorAll('[data-knm]').forEach(i=>i.onchange=()=>{
+  const [gi,ci]=i.dataset.knm.split(':').map(Number);state.groups[gi].children[ci].name=i.value.trim();save();});
  document.querySelectorAll('[data-score]').forEach(i=>{
   i.addEventListener('input',()=>{
    const [gi,ci,f]=i.dataset.score.split(':');const c=state.groups[+gi].children[+ci];
@@ -304,23 +326,19 @@ function renderDisc(){
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
 
-/* نافذة اختيار طفل */
+/* نافذة إضافة طفل */
 let moGroup=null,moTeam='red';
-function openModal(gi){moGroup=gi;moTeam='red';$('modal').style.display='flex';renderModal();}
+function openModal(gi){moGroup=gi;moTeam='red';$('moNum').value='';$('moName').value='';$('modal').style.display='flex';renderModal();}
 function renderModal(){
  $('moTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${moTeam===t?'':'ghosty'}" data-mo="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}</button>`).join('');
  document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{moTeam=b.dataset.mo;renderModal();});
- const inGroups=new Set(state.groups.flatMap(g=>g.children.map(c=>c.team+':'+c.num)));
- const kids=state.teams[moTeam].children.slice().sort((a,b)=>a.num-b.num);
- $('moNums').innerHTML=kids.length?kids.map(c=>{
-  const taken=inGroups.has(moTeam+':'+c.num);
-  return `<button data-pick="${c.num}" ${taken?'disabled style="opacity:.35"':''}>${c.num}${c.name?`<br><small>${esc(c.name)}</small>`:''}</button>`;}).join('')
-  :'<div class="hint" style="grid-column:1/-1">مفيش أطفال في الفريق ده. ضيفهم من صفحة «الفرق» الأول.</div>';
- document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
-  const num=+b.dataset.pick;const kid=state.teams[moTeam].children.find(c=>c.num===num);
-  state.groups[moGroup].children.push({team:moTeam,num:num,name:kid?kid.name||'':'',scores:{tasmi3:null,kitab:null,solouk:null,hodour:null}});
-  save();$('modal').style.display='none';renderDisc();});
 }
+$('moAdd').onclick=()=>{
+ const num=parseInt($('moNum').value);
+ if(!num||num<1){alert('اكتب رقم الطفل الأول');return;}
+ if(kidTaken(moTeam,num,-1,-1)){alert('الطفل ده (نفس الفريق ونفس الرقم) موجود قبل كده في مجموعة');return;}
+ state.groups[moGroup].children.push({team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null}});
+ save();$('modal').style.display='none';renderDisc();};
 $('moClose').onclick=()=>$('modal').style.display='none';
 
 /* ---------- المجلس ---------- */
@@ -362,44 +380,11 @@ $('btnWinner').onclick=()=>{
  startConfetti();};
 $('btnNewFriday').onclick=()=>{
  if(!confirm('بداية جمعة جديدة؟ هتتصفّر كل النقاط (الألعاب والتلمذة والمجلس) والقوائم هتفضل زي ما هي.'))return;
- TKEYS.forEach(t=>{state.games[t]=[];state.played[t]=[];state.deduct[t]=false;});
+ TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
+ state.drawn=[];
  state.majlis=[];
  state.groups.forEach(g=>g.children.forEach(c=>c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null}));
  save();render();};
-
-/* ---------- الفرق ---------- */
-function renderRoster(){
- $('roster').innerHTML=TKEYS.map(t=>{
-  const kids=state.teams[t].children.slice().sort((a,b)=>a.num-b.num);
-  return `<div class="card">
-   <div class="tc-head" style="background:${TEAMS[t].color}"><span>فريق ${TEAMS[t].name}</span><span>${kids.length} طفل</span></div>
-   ${kids.map((c)=>{const ci=state.teams[t].children.indexOf(c);return `
-    <div class="kidrow">
-     <input class="num" type="number" min="1" inputmode="numeric" value="${c.num}" data-rnum="${t}:${ci}">
-     <input class="nm" type="text" value="${esc(c.name)}" placeholder="الاسم (اختياري)" data-rnm="${t}:${ci}">
-     <button class="del" data-rdel="${t}:${ci}">✕</button>
-    </div>`;}).join('')}
-   <button class="ghostbtn" data-radd="${t}">＋ أضف طفل</button>
-  </div>`;}).join('');
- document.querySelectorAll('[data-radd]').forEach(b=>b.onclick=()=>{
-  const t=b.dataset.radd;const arr=state.teams[t].children;
-  const mx=arr.reduce((m,c)=>Math.max(m,c.num),0);
-  arr.push({num:mx+1,name:''});save();renderRoster();});
- document.querySelectorAll('[data-rnum]').forEach(i=>i.onchange=()=>{
-  const [t,ci]=i.dataset.rnum.split(':');const v=parseInt(i.value);
-  const arr=state.teams[t].children;
-  if(!v||v<1||arr.some((c,x)=>x!==+ci&&c.num===v)){alert('الرقم ده موجود قبل كده في الفريق أو مش صحيح');renderRoster();return;}
-  arr[+ci].num=v;
-  state.played[t]=state.played[t].filter(n=>arr.some(c=>c.num===n));
-  save();renderRoster();});
- document.querySelectorAll('[data-rnm]').forEach(i=>i.onchange=()=>{
-  const [t,ci]=i.dataset.rnm.split(':');state.teams[t].children[+ci].name=i.value.trim();save();});
- document.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{
-  const [t,ci]=b.dataset.rdel.split(':');const n=state.teams[t].children[+ci].num;
-  state.teams[t].children.splice(+ci,1);
-  state.played[t]=state.played[t].filter(x=>x!==n);
-  save();renderRoster();});
-}
 
 /* ---------- قصاصات الاحتفال ---------- */
 let cfAnim=null;
