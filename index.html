@@ -96,6 +96,13 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
  clip-path:polygon(2% 9%,9% 3%,20% 7%,32% 2%,45% 6%,58% 1%,70% 7%,82% 3%,93% 8%,99% 4%,98% 22%,100% 39%,97% 55%,99% 72%,96% 88%,99% 96%,86% 92%,72% 98%,58% 93%,44% 98%,30% 93%,16% 98%,4% 93%,0 78%,3% 60%,0 42%,3% 24%)}
 .torn:active{transform:translateY(3px)}
 .torn.small{font-size:22px;padding:18px 14px}
+.chipst{display:inline-block;margin-top:7px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid transparent}
+.chipst.ok{background:#e8f5e9;color:#2e7d32;border-color:#c8e6c9}
+.chipst.busy{background:#fff8e1;color:#a16207;border-color:#ffe0a3}
+.chipst.off{background:#ffebee;color:#c62828;border-color:#ffcdd2}
+.rolesel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.rolesel button{min-height:60px;border-radius:14px;border:1.5px solid #e6e9ec;background:#fafafa;font-family:inherit;font-size:17px;font-weight:800;color:var(--ink)}
+.rolesel button:active{transform:translateY(2px)}
 .backbtn{border:1px solid #e6e9ec;background:#f4f5f7;color:#b45309;font-family:inherit;font-weight:900;font-size:16px;
  padding:12px 16px;border-radius:12px;margin:8px 0 4px;box-shadow:0 2px 0 rgba(130,60,0,.2);cursor:pointer}
 .backbtn:active{transform:translateY(2px)}
@@ -105,6 +112,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 <header>
   <h1>أوانا</h1>
   <div class="sub" id="todayLine"></div>
+  <div id="syncChip" class="chipst ok">🟢 متزامن</div>
 </header>
 
 <main>
@@ -177,17 +185,14 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <div class="ftable" id="fTable"></div>
     </div>
     <div class="card">
-      <h3>المزامنة بين الأجهزة</h3>
+      <h3>إنت قائد إيه؟</h3>
       <div class="hint" id="syncLine">جاري التحقق…</div>
-      <div class="maxrow">دور الجهاز: <select id="roleSel">
-        <option value="view">عرض فقط</option>
-        <option value="games">الألعاب</option>
-        <option value="disc">التلمذة</option>
-        <option value="majlis">المجلس</option>
+      <div class="maxrow"><select id="roleSel">
+        <option value="view">👀 مشاهدة</option>
+        <option value="games">🎯 ألعاب</option>
+        <option value="disc">📖 تلمذة</option>
+        <option value="majlis">🎤 مجلس</option>
       </select></div>
-      <button class="ghostbtn" id="btnLink">نسخ رابط المزامنة للخدّام</button>
-      <input id="syncLink" readonly dir="ltr" style="width:100%;margin-top:8px;font-size:12px;padding:7px" hidden>
-      <div class="hint">اللي بيتبعت بين الأجهزة هو مجموع نقاط كل فريق في كل مرحلة بس. أسماء الأطفال ونقاطهم ما بتطلعش من الجهاز. ابعت رابط المزامنة للخدّام بس، وماتحطوش في جروب عام.</div>
     </div>
     <button class="primary big" id="btnWinner">🎉 إعلان الفائز</button>
     <button class="ghostbtn" id="btnNewFriday">🔁 جمعة جديدة (تصفير النقاط مع الاحتفاظ بالقوائم)</button>
@@ -204,6 +209,20 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 
 <!-- إعلان الفائز -->
 <div id="ov"><canvas id="ovCv"></canvas><div id="ovIn"></div></div>
+
+<!-- اختيار الدور أول مرة -->
+<div class="modal" id="roleSheet">
+  <div class="sheet">
+    <h3 style="margin-top:0">إنت قائد إيه؟</h3>
+    <div class="hint">اختار مرحلتك عشان نقاطها توصل لباقي الأجهزة.</div>
+    <div class="rolesel">
+      <button data-role="games">🎯 ألعاب</button>
+      <button data-role="disc">📖 تلمذة</button>
+      <button data-role="majlis">🎤 مجلس</button>
+      <button data-role="view">👀 مشاهدة</button>
+    </div>
+  </div>
+</div>
 
 <!-- إضافة طفل لمجموعة التلمذة -->
 <div class="modal" id="modal">
@@ -229,7 +248,7 @@ const TKEYS=['red','green','blue','yellow'];
 const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
 const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
  deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:{red:[],green:[],blue:[],yellow:[]},
- role:'view',syncKey:null,fridayId:null,shared:null,syncAt:0});
+ role:'view',rolePicked:false,fridayId:null,shared:null,syncAt:0});
 let state=load();
 function load(){
  try{const s=JSON.parse(localStorage.getItem('awana-v1'));if(!s)return DEF();
@@ -243,7 +262,7 @@ function load(){
   d.drawn=Array.isArray(s.drawn)?s.drawn:[];
   d.maxNum=(typeof s.maxNum==='number'&&s.maxNum>0)?s.maxNum:null;
   d.role=['games','disc','majlis','view'].includes(s.role)?s.role:'view';
-  d.syncKey=(typeof s.syncKey==='string'&&s.syncKey.length>=16)?s.syncKey:null;
+  d.rolePicked=!!s.rolePicked;
   d.fridayId=(typeof s.fridayId==='string'&&s.fridayId)?s.fridayId:null;
   d.shared=(s.shared&&typeof s.shared==='object')?s.shared:null;
   d.syncAt=+s.syncAt||0;
@@ -494,7 +513,8 @@ $('btnNewFriday').onclick=()=>{
 
 /* ---------- المزامنة ---------- */
 const SYNC={url:'https://rxfkgcpqlvkmrhqhnrov.supabase.co/rest/v1/rpc/',
- key:'sb_publishable_biVNnsMD9JiOvmnYWK7m7Q_cLlOCXiL'};
+ key:'sb_publishable_biVNnsMD9JiOvmnYWK7m7Q_cLlOCXiL',
+ chan:'d8ed20ef5988806b605cead1bf19fe76e7f2ba48546f587c'};
 let syncBusy=false,dirty=false,syncErr='',pushTimer=null,lastOk=0;
 const isStageRole=()=>['games','disc','majlis'].includes(state.role);
 const STAGE_NAME={games:'الألعاب',disc:'التلمذة',majlis:'المجلس'};
@@ -514,49 +534,46 @@ async function rpc(name,body){
 function updateStageWarns(){
  ['games','disc','majlis'].forEach(st=>{
   const el=$('warn-'+st);if(!el)return;
-  el.textContent=(state.syncKey&&state.role!==st)
-   ?('الجهاز ده بيبعت نقاط «'+(STAGE_NAME[state.role]||'—')+'» — نقاط «'+STAGE_NAME[st]+'» مش هتتزامن من هنا. غيّر دور الجهاز من صفحة النتيجة.')
+  el.textContent=(state.role!==st)
+   ?('الجهاز ده دوره «'+(STAGE_NAME[state.role]||'مشاهدة')+'» — نقاط «'+STAGE_NAME[st]+'» بتتسجّل من جهاز قائدها.')
    :'';
  });
 }
 function renderSyncLine(){
  updateStageWarns();
- const el=$('syncLine');if(!el)return;
- $('roleSel').value=state.role;
- const when=state.syncAt?new Date(state.syncAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';
- let t='';
- if(!state.syncKey)t='المزامنة مش مفعّلة. اضغط «إنشاء رابط مزامنة» وابعته للخدّام.';
- else if(!isStageRole())t='المزامنة شغالة. اختار دور الجهاز عشان نقاط مرحلتك تتبعت وتظهر عند الكل.';
- else if(syncErr)t='مش قادر أوصل للسيرفر ('+syncErr+'). هحاول تاني لوحدي. النقاط محفوظة على الجهاز.';
- else t='المزامنة شغالة — الجهاز ده بيبعت نقاط «'+STAGE_NAME[state.role]+'»'+(when?' • آخر تحديث '+when:'')+'.';
- el.textContent=t;
- if(state.syncKey){
-  $('syncLink').hidden=false;
-  $('syncLink').value=location.origin+location.pathname+'#s='+state.syncKey;
-  $('btnLink').textContent='نسخ رابط المزامنة للخدّام';
- }else{
-  $('syncLink').hidden=true;$('syncLink').value='';
-  $('btnLink').textContent='إنشاء رابط مزامنة';
- }
+ const rs=$('roleSel');if(rs)rs.value=state.role;
+ updateChip();
+}
+function updateChip(){
+ const el=$('syncChip');if(!el)return;
+ let cls='ok',txt='🟢 متزامن';
+ if(!navigator.onLine){cls='off';txt='🔴 مفيش نت - هيتزامن لما يرجع';}
+ else if(syncBusy||dirty){cls='busy';txt='🟡 بيحدّث...';}
+ else if(syncErr){cls='busy';txt='🟡 بيحاول تاني...';}
+ el.className='chipst '+cls;
+ if(el.textContent!==txt)el.textContent=txt;
 }
 $('roleSel').onchange=()=>{
  state.role=$('roleSel').value;
- save();renderSyncLine();
+ state.rolePicked=true;
+ save();renderSyncLine();render();
  if(isStageRole())schedulePush(300);
 };
-$('btnLink').onclick=async()=>{
- if(!state.syncKey){state.syncKey=newId();save();}
- const link=location.origin+location.pathname+'#s='+state.syncKey;
- renderSyncLine();
- try{await navigator.clipboard.writeText(link);$('btnLink').textContent='اتنسخ ✓';}
- catch(e){$('btnLink').textContent='انسخ الرابط من تحت';}
- setTimeout(()=>renderSyncLine(),2500);
-};
+function openRoleSheet(){
+ $('roleSheet').style.display='flex';
+ document.querySelectorAll('#roleSheet [data-role]').forEach(b=>b.onclick=()=>{
+  state.role=b.dataset.role;state.rolePicked=true;
+  $('roleSheet').style.display='none';
+  save();renderSyncLine();render();
+  if(isStageRole())schedulePush(300);
+ });
+}
+if(!state.rolePicked)setTimeout(openRoleSheet,300);
 async function pull(){
- if(!state.syncKey||syncBusy||!navigator.onLine)return;
- syncBusy=true;
+ if(syncBusy||!navigator.onLine)return;
+ syncBusy=true;updateChip();
  try{
-  const d=await rpc('awana_get',{p_key:state.syncKey});
+  const d=await rpc('awana_get',{p_key:SYNC.chan});
   if(d&&d.ok===false)throw new Error('key');
   if(d&&typeof d==='object'){
    if(d.friday&&state.fridayId&&d.friday!==state.fridayId){
@@ -570,17 +587,17 @@ async function pull(){
  syncBusy=false;
 }
 async function push(){
- if(!state.syncKey||!isStageRole()||syncBusy||!navigator.onLine)return;
- syncBusy=true;dirty=false;
+ if(!isStageRole()||syncBusy||!navigator.onLine)return;
+ syncBusy=true;updateChip();
  try{
-  const cur=await rpc('awana_get',{p_key:state.syncKey});
+  const cur=await rpc('awana_get',{p_key:SYNC.chan});
   const doc=(cur&&typeof cur==='object'&&cur.ok!==false)?cur:{v:1,stages:{}};
   doc.v=1;doc.stages=doc.stages||{};
   if(!state.fridayId)state.fridayId=newId();
   doc.friday=state.fridayId;
   const loc=localStages();
   doc.stages[state.role]={red:loc[state.role].red,green:loc[state.role].green,blue:loc[state.role].blue,yellow:loc[state.role].yellow,at:Date.now()};
-  const r=await rpc('awana_put',{p_key:state.syncKey,p_doc:doc});
+  const r=await rpc('awana_put',{p_key:SYNC.chan,p_doc:doc});
   if(!r||r.ok!==true)throw new Error('put');
   state.shared=doc;state.syncAt=Date.now();syncErr='';saveQuiet();
   if(curTab==='final')renderFinal();else renderSyncLine();
@@ -588,11 +605,10 @@ async function push(){
  syncBusy=false;
 }
 async function pushReset(){
- if(!state.syncKey)return;
  try{
   const z={red:0,green:0,blue:0,yellow:0,at:Date.now()};
   const doc={v:1,friday:state.fridayId,stages:{games:{...z},disc:{...z},majlis:{...z}}};
-  const r=await rpc('awana_put',{p_key:state.syncKey,p_doc:doc});
+  const r=await rpc('awana_put',{p_key:SYNC.chan,p_doc:doc});
   if(r&&r.ok===true){state.shared=doc;state.syncAt=Date.now();syncErr='';saveQuiet();}
  }catch(e){syncErr=e.message||'net';}
  renderSyncLine();
@@ -604,17 +620,14 @@ function schedulePush(ms){
 }
 afterSave=()=>{if(isStageRole())schedulePush(1500);};
 async function syncTick(){
- if(!state.syncKey||!navigator.onLine)return;
+ if(!navigator.onLine)return;
  await pull();
  if(dirty)await push();
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncTick();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){updateChip();syncTick();}});
+window.addEventListener('offline',updateChip);
+window.addEventListener('online',updateChip);
 window.addEventListener('online',()=>{syncTick();});
-window.addEventListener('hashchange',()=>{readHash();});
-function readHash(){
- const m=(location.hash||'').match(/#s=([a-f0-9]{16,})/i);
- if(m){state.syncKey=m[1];if(!state.fridayId)state.fridayId=newId();saveQuiet();renderSyncLine();syncTick();}
-}
 
 /* ---------- قصاصات الاحتفال ---------- */
 let cfAnim=null;
@@ -634,12 +647,12 @@ function stopConfetti(){if(cfAnim)cancelAnimationFrame(cfAnim);cfAnim=null;}
 
 /* ---------- تشغيل ---------- */
 $('todayLine').textContent='برنامج الجمعة • '+new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
-readHash();
 if(!state.fridayId)state.fridayId=newId();
 render();
 renderSyncLine();
+updateChip();
 syncTick();
-setInterval(syncTick,12000);
+setInterval(syncTick,6000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
