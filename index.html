@@ -326,6 +326,7 @@ function go(k,sub){
  if(k===curTab&&(k!=='games'||(sub||'home')===gsub))return;
  applyNav(k,sub);
  try{history.pushState({k:curTab,gsub:gsub},'');}catch(e){}
+ if(curTab==='home'){try{history.pushState({k:'home',gsub:'home'},'');}catch(e){}}
 }
 function setGsub(v){
  if(v===gsub)return;
@@ -808,4 +809,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-</html>
+ </html>
