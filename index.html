@@ -529,12 +529,11 @@ $('moClose').onclick=()=>$('modal').style.display='none';
 
 /* ---------- المجلس ---------- */
 function renderMajlis(){
- const ms=mergedStages();
- const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
- $('mRank').innerHTML=ranked.map((t,i)=>`<span class="rk" style="background:${TEAMS[t].color}">${['🥇','🥈','🥉','4️⃣'][i]} ${TEAMS[t].name}: ${grandOf(ms,t)} — أ ${ms.games[t]} • ت ${ms.disc[t]} • م ${ms.majlis[t]}</span>`).join('');
+ const ranked=[...TKEYS].sort((a,b)=>stageTotalShared('majlis',b)-stageTotalShared('majlis',a));
+ $('mRank').innerHTML=ranked.map((t,i)=>`<span class="rk" style="background:${TEAMS[t].color}">${['🥇','🥈','🥉','4️⃣'][i]} ${TEAMS[t].name}: ${stageTotalShared('majlis',t)}</span>`).join('');
  $('mPanels').innerHTML=TKEYS.map(t=>`
   <div class="gpanel" id="mp-${t}">
-   <div class="gp-head" style="background:${TEAMS[t].color}"><span>${TEAMS[t].name}</span><span class="tot" id="mtot-${t}">${majlisTotal(t)}</span></div>
+   <div class="gp-head" style="background:${TEAMS[t].color}"><span>${TEAMS[t].name}</span><span class="tot" id="mtot-${t}">${stageTotalShared('majlis',t)}</span></div>
    <div class="gp-btns">
     ${[50,100].map(v=>`<button data-madd="${t}:${v}">+${v}</button>`).join('')}
     ${[50,100].map(v=>`<button data-madd="${t}:-${v}" style="color:#c62828">−${v}</button>`).join('')}
@@ -828,4 +827,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+  </html>
