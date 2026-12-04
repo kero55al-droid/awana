@@ -122,20 +122,9 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 
   <!-- المجلس -->
   <section id="tab-majlis" hidden>
-    <div class="totbar" id="mSummary"></div>
-    <div class="card">
-      <h3>نقاط المجلس</h3>
-      <div class="chips" id="mTeams"></div>
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <input id="mPts" type="number" min="0" placeholder="النقاط" style="width:110px;text-align:center">
-        <input id="mWhy" type="text" placeholder="السبب (اختياري)" style="flex:1">
-      </div>
-      <button class="primary" id="mAdd">أضف النقاط</button>
-    </div>
-    <div class="card" id="mListCard" hidden>
-      <h3>النقاط المضافة</h3>
-      <div id="mList"></div>
-    </div>
+    <div class="rankbar" id="mRank"></div>
+    <div class="panels" id="mPanels"></div>
+    <div class="hint" style="text-align:center">اضغط + أو − لكل فريق. المجموع بيتحسب لوحده، والمزامنة بتبعت مجموع كل مرحلة بس.</div>
   </section>
 
   <!-- النتيجة -->
@@ -195,7 +184,7 @@ const TEAMS={
 const TKEYS=['red','green','blue','yellow'];
 const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
 const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
- deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:[],mTeam:'red',
+ deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:{red:[],green:[],blue:[],yellow:[]},
  role:'view',syncKey:null,fridayId:null,shared:null,syncAt:0});
 let state=load();
 function load(){
@@ -203,7 +192,10 @@ function load(){
   const d=DEF();Object.assign(d,s);
   TKEYS.forEach(t=>{d.games[t]=Array.isArray(s.games&&s.games[t])?s.games[t]:[];
    d.deduct[t]=!!(s.deduct&&s.deduct[t]);});
-  d.groups=Array.isArray(s.groups)?s.groups:[];d.majlis=Array.isArray(s.majlis)?s.majlis:[];
+  d.groups=Array.isArray(s.groups)?s.groups:[];
+  const m=s.majlis;
+  if(Array.isArray(m)){d.majlis={red:[],green:[],blue:[],yellow:[]};m.forEach(x=>{if(x&&TKEYS.includes(x.team))d.majlis[x.team].push(+x.pts||0);});}
+  else if(m&&typeof m==='object'){TKEYS.forEach(t=>{d.majlis[t]=Array.isArray(m[t])?m[t].map(v=>+v||0):[];});}
   d.drawn=Array.isArray(s.drawn)?s.drawn:[];
   d.maxNum=(typeof s.maxNum==='number'&&s.maxNum>0)?s.maxNum:null;
   d.role=['games','disc','majlis','view'].includes(s.role)?s.role:'view';
@@ -222,7 +214,7 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const gamesTotal=t=>sum(state.games[t]);
 const scoreOf=c=>FIELDS.reduce((x,f)=>x+(+c.scores[f[0]]||0),0);
 const discTotal=t=>sum(state.groups.flatMap(g=>g.children.filter(c=>c.team===t).map(scoreOf)));
-const majlisTotal=t=>sum(state.majlis.filter(m=>m.team===t).map(m=>m.pts));
+const majlisTotal=t=>sum(state.majlis[t]||[]);
 const grandTotal=t=>gamesTotal(t)+discTotal(t)+majlisTotal(t);
 const maxKidNum=()=>state.groups.flatMap(g=>g.children).reduce((m,c)=>Math.max(m,+c.num||0),0);
 const effMax=()=>state.maxNum||maxKidNum()||20;
@@ -364,20 +356,25 @@ $('moClose').onclick=()=>$('modal').style.display='none';
 
 /* ---------- المجلس ---------- */
 function renderMajlis(){
- $('mSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${majlisTotal(t)}</span>`).join('');
- $('mTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${state.mTeam===t?'':'ghosty'}" data-mt="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}</button>`).join('');
- document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{state.mTeam=b.dataset.mt;save();renderMajlis();});
- $('mListCard').hidden=!state.majlis.length;
- $('mList').innerHTML=state.majlis.map((m,i)=>`
-  <div class="mrow"><span class="dot" style="background:${TEAMS[m.team].color}"></span>
-   <b>+${m.pts}</b> ${TEAMS[m.team].name} <span class="why">${esc(m.reason)||''}</span>
-   <button class="dk-del" style="margin-inline-start:auto" data-mdel="${i}">✕</button></div>`).join('');
- document.querySelectorAll('[data-mdel]').forEach(b=>b.onclick=()=>{state.majlis.splice(+b.dataset.mdel,1);save();renderMajlis();});
+ const ms=mergedStages();
+ const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
+ $('mRank').innerHTML=ranked.map((t,i)=>`<span class="rk" style="background:${TEAMS[t].color}">${['🥇','🥈','🥉','4️⃣'][i]} ${TEAMS[t].name}: ${grandOf(ms,t)} — أ ${ms.games[t]} • ت ${ms.disc[t]} • م ${ms.majlis[t]}</span>`).join('');
+ $('mPanels').innerHTML=TKEYS.map(t=>`
+  <div class="gpanel">
+   <div class="gp-head" style="background:${TEAMS[t].color}"><span>${TEAMS[t].name}</span><span class="tot" id="mtot-${t}">${majlisTotal(t)}</span></div>
+   <div class="gp-btns">
+    ${[50,100].map(v=>`<button data-madd="${t}:${v}">+${v}</button>`).join('')}
+    ${[50,100].map(v=>`<button data-madd="${t}:-${v}" style="color:#c62828">−${v}</button>`).join('')}
+   </div>
+   <div class="gp-tools"><button data-mundo="${t}" ${(state.majlis[t]||[]).length?'':'disabled'}>تراجع ↩</button></div>
+  </div>`).join('');
+ document.querySelectorAll('[data-madd]').forEach(b=>b.onclick=()=>{
+  const [t,v]=b.dataset.madd.split(':');
+  state.majlis[t]=state.majlis[t]||[];state.majlis[t].push(+v);save();renderMajlis();});
+ document.querySelectorAll('[data-mundo]').forEach(b=>b.onclick=()=>{
+  const t=b.dataset.mundo;if(!(state.majlis[t]||[]).length)return;
+  state.majlis[t].pop();save();renderMajlis();});
 }
-$('mAdd').onclick=()=>{
- const pts=parseInt($('mPts').value)||0;if(pts<=0)return;
- state.majlis.push({team:state.mTeam,pts:pts,reason:$('mWhy').value.trim()});
- $('mPts').value='';$('mWhy').value='';save();renderMajlis();};
 /* ---------- النتيجة (من النقاط المشتركة) ---------- */
 function localStages(){
  const o={games:{},disc:{},majlis:{}};
@@ -421,7 +418,7 @@ $('btnWinner').onclick=()=>{
 
 function clearFridayLocal(){
  TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
- state.drawn=[];state.majlis=[];
+ state.drawn=[];state.majlis={red:[],green:[],blue:[],yellow:[]};
  state.groups.forEach(g=>g.children.forEach(c=>c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null}));
 }
 $('btnNewFriday').onclick=()=>{
