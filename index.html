@@ -622,6 +622,28 @@ function saveFollowSession(){
  const t=$('folToast');
  if(t)t.textContent=n?('اتحفظت درجات '+n+' طفل بتاريخ '+date+' ✓'):'مفيش أطفال لسه';
 }
+function migrateLegacyFollow(){
+ let changed=false;
+ Object.keys(FOLLOW).forEach(k=>{
+  if(!isLegacyKey(k))return;
+  const recs=FOLLOW[k]||[];
+  if(!recs.length){delete FOLLOW[k];changed=true;return;}
+  const parts=k.split(':');const team=parts[0],num=+parts[1];
+  const matches=allKids().filter(c=>c.team===team&&+c.num===num);
+  if(matches.length!==1)return;
+  const kid=matches[0];
+  const nm=String(recs[0].name||'').trim();
+  const kn=String(kid.name||'').trim();
+  if(nm&&kn&&nm!==kn)return;
+  const arr=FOLLOW[kid.id]||[];
+  recs.forEach(r=>{if(!arr.some(x=>x&&x.date===r.date))arr.push(r);});
+  arr.sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:0));
+  FOLLOW[kid.id]=arr;
+  delete FOLLOW[k];
+  changed=true;
+ });
+ if(changed)saveFollowStore();
+}
 function followName(k,recs){
  const kid=allKids().find(c=>c.id===k);
  if(kid)return {team:kid.team,num:kid.num,name:kid.name||'',legacy:false};
@@ -629,6 +651,7 @@ function followName(k,recs){
  return {team:last.team||'red',num:last.num,name:last.name||'',legacy:isLegacyKey(k)};
 }
 function renderFollow(){
+ migrateLegacyFollow();
  const el=$('folList');if(!el)return;
  const keys=Object.keys(FOLLOW).filter(k=>(FOLLOW[k]||[]).length);
  if(!keys.length){el.innerHTML='<div class="hint">لسه مفيش متابعة محفوظة. اختار التاريخ واضغط «حفظ متابعة التلمذة».</div>';return;}
@@ -655,6 +678,7 @@ function openKidFollow(k){
    <div class="htot">المجموع: ${r.total}/600</div></div>`;}).join('')||'<div class="hint">مفيش درجات محفوظة.</div>';
  setDsub('kid');
 }
+migrateLegacyFollow();
 $('saveFollow').onclick=()=>{saveFollowSession();};
 $('openFollow').onclick=()=>{renderFollow();setDsub('follow');};
 $('folBack').onclick=()=>{if(history.state&&history.state.dsub==='follow')history.back();else showDsub('list');};
