@@ -594,7 +594,7 @@ let FOLLOW={};
 try{const _f=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');if(_f&&typeof _f==='object')FOLLOW=_f;}catch(e){FOLLOW={};}
 function saveFollowStore(){try{localStorage.setItem('awana-follow-v1',JSON.stringify(FOLLOW));}catch(e){}}
 function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function kidKey(c){return c.id||('k'+newId().slice(0,12));}
+function kidKey(c){if(!c.id){c.id='k'+newId().slice(0,12);try{save();}catch(e){}}return c.id;}
 function allKids(){const a=[];state.groups.forEach(g=>(g.children||[]).forEach(c=>a.push(c)));return a;}
 function isLegacyKey(k){return /^(red|green|blue|yellow):\d+$/.test(k);}
 function saveFollowSession(){
