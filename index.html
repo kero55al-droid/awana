@@ -162,7 +162,6 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 <header>
   <h1>أوانا</h1>
   <div class="sub" id="todayLine"></div>
-  <div id="syncChip" class="chipst ok">🟢 متزامن</div>
 </header>
 
 <main>
@@ -797,15 +796,7 @@ function renderSyncLine(){
  updateStageWarns();
  updateChip();
 }
-function updateChip(){
- const el=$('syncChip');if(!el)return;
- let cls='ok',txt='🟢 متزامن';
- if(!navigator.onLine){cls='off';txt='🔴 مفيش نت - هيتزامن لما يرجع';}
- else if(syncBusy||dirty){cls='busy';txt='🟡 بيحدّث...';}
- else if(syncErr){cls='busy';txt='🟡 بيحاول تاني...';}
- el.className='chipst '+cls;
- if(el.textContent!==txt)el.textContent=txt;
-}
+function updateChip(){}
 let rolePick=[];
 function paintRoleChips(){
  document.querySelectorAll('#roleChips [data-role]').forEach(b=>b.classList.toggle('on',rolePick.includes(b.dataset.role)));
@@ -927,4 +918,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-    </html>
+ </html>
