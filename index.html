@@ -82,6 +82,8 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .gempty{font-size:13px;color:var(--muted);font-weight:700;text-align:center;padding:12px 0}
 .addkid{width:100%;border:1.5px dashed #f07c1c;background:#fff8f1;color:#b45309;font-family:inherit;font-weight:900;font-size:15px;border-radius:12px;padding:12px;margin-top:6px}
 .addkid:active{transform:translateY(1px)}
+.grp-reset{width:100%;min-height:40px;border:1.5px solid #cfd8dc;background:#fff;color:#546e7a;font-family:inherit;font-weight:800;font-size:13px;border-radius:10px;margin-top:10px}
+.grp-reset:active{transform:scale(.98)}
 .glab2{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10px 0 6px}
 .fld{display:flex;flex-direction:column;margin-bottom:6px}
 .fld input{padding:12px 10px;font-size:16px}
@@ -643,6 +645,7 @@ function renderDisc(){
       <button class="${c.att==='out'?'on out':''}" data-att="${gi}:${ci}:out">غائب</button>
      </div>
     </div>`).join(''):'<div class="gempty">لسه مفيش أطفال في المجموعة دي</div>'}
+   ${g.children.length?'<button class="grp-reset" data-greset="'+gi+'">🧹 تصفير درجات المجموعة</button>':''}
    <button class="addkid" data-kadd="${gi}">＋ أضف طفل للمجموعة</button>
   </div>`;}).join('');
  document.querySelectorAll('[data-gbook]').forEach(i=>i.onchange=()=>{state.groups[+i.dataset.gbook].book=i.value.trim();save();});
@@ -656,6 +659,12 @@ function renderDisc(){
   if(!confirm('تحذف '+nm+' من المجموعة؟ الدرجات اللي محفوظة في متابعة التلمذة هتفضل موجودة.'))return;
   state.groups[gi].children.splice(ci,1);save();renderDisc();});
  document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openAddKid(+b.dataset.kadd));
+ document.querySelectorAll('[data-greset]').forEach(b=>b.onclick=()=>{
+  const gi=+b.dataset.greset;const g=state.groups[gi];if(!g)return;
+  const nm=[g.book,g.servant].filter(Boolean).join(' — ')||('مجموعة '+(gi+1));
+  if(!confirm('تصفير درجات مجموعة '+nm+'؟\nدرجات الأطفال والحضور هيتمسحوا من الشاشة. السجل المحفوظ في متابعة التلمذة مش هيتأثر.'))return;
+  (g.children||[]).forEach(c=>{c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null};c.att=null;});
+  save();renderDisc();});
  document.querySelectorAll('[data-att]').forEach(b=>b.onclick=()=>{
   const [gi,ci,val]=b.dataset.att.split(':');
   const c=state.groups[+gi].children[+ci];
