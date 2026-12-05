@@ -114,6 +114,16 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
  18%{opacity:1;transform:translate(-50%,-2px) scale(1.15)}
  100%{opacity:0;transform:translate(-50%,-34px) scale(1)}}
 .gp-btns button.tap{background:#ffd8a8;border-color:#f07c1c;transform:scale(.93)}
+.aggnote{font-size:13px;color:var(--muted);font-weight:700;margin:6px 0 12px;line-height:1.6}
+.agghead{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:12px;font-weight:800;color:var(--muted);padding:0 8px 6px;text-align:center}
+.aggteam{background:#fafafa;border:1px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:10px}
+.aggn{font-weight:900;font-size:15px;margin-bottom:6px}
+.agggrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.aggin{width:100%;box-sizing:border-box;border:1px solid #dfe3e6;border-radius:10px;padding:12px 6px;font:inherit;font-size:18px;font-weight:800;text-align:center;background:#fff}
+.aggin:focus{outline:2px solid var(--orange);border-color:var(--orange)}
+.aggbts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.winbox{margin-top:12px;border:3px solid;border-radius:14px;padding:14px;text-align:center;font-weight:900;font-size:18px}
+.rankrow{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #f0f0f0;font-weight:800}
 .hrow{display:flex;flex-direction:column;gap:3px;width:100%;text-align:right;border:1px solid #eceff1;background:#fafafa;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-family:inherit;color:var(--ink)}
 .hrow .hd{font-size:12px;color:var(--muted);font-weight:800}
 .hrow .hw{font-size:15px;font-weight:900}
@@ -213,6 +223,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <div class="ftable" id="fTable"></div>
     </div>
     <button class="ghostbtn" id="btnRole">👤 غيّر دورك</button>
+    <button class="ghostbtn" id="btnAgg">📊 تجميع الدرجات (من غير نت)</button>
     <div class="card">
       <h3>سجل الجمعات</h3>
       <div id="histList"></div>
@@ -232,6 +243,11 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 
 <!-- إعلان الفائز -->
 <div id="ov"><canvas id="ovCv"></canvas><div id="ovIn"></div></div>
+
+<!-- تجميع الدرجات -->
+<div class="modal" id="aggModal">
+  <div class="sheet" id="aggSheet"></div>
+</div>
 
 <!-- تفاصيل جمعة قديمة -->
 <div class="modal" id="histModal">
@@ -350,7 +366,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,'home'));
 window.addEventListener('popstate',e=>{
  const st=e.state||{};
- if(st.modal){const hm=$('histModal');if(hm)hm.style.display='none';return;}
+ if(st.modal){const hm=$('histModal');if(hm)hm.style.display='none';const am=$('aggModal');if(am)am.style.display='none';return;}
  const wasHome=(curTab==='home');
  if(!st.k||(st.k==='home'&&wasHome)){
   openRoleSheet();
@@ -607,6 +623,45 @@ function openHist(i){
  try{history.pushState({k:curTab,gsub:gsub,modal:1},'');}catch(e){}
  $('histClose').onclick=()=>{$('histModal').style.display='none';};
 }
+let MANUAL={games:{},disc:{},majlis:{}};
+try{const _m=JSON.parse(localStorage.getItem('awana-manual-v1')||'null');if(_m&&_m.games)MANUAL=_m;}catch(e){}
+function saveManual(){try{localStorage.setItem('awana-manual-v1',JSON.stringify(MANUAL));}catch(e){}}
+function mNum(v){const n=parseInt(String(v==null?'':v).replace(/[^0-9-]/g,''));return isNaN(n)?0:n;}
+function manualMs(){const o={games:{},disc:{},majlis:{}};['games','disc','majlis'].forEach(st=>TKEYS.forEach(t=>{o[st][t]=mNum(MANUAL[st][t]);}));return o;}
+function manualTotals(){const ms=manualMs();const r={};TKEYS.forEach(t=>{r[t]=ms.games[t]+ms.disc[t]+ms.majlis[t];});return r;}
+function renderAgg(){
+ $('aggSheet').innerHTML=`<h3 style="margin-top:0">تجميع يدوي (من غير نت)</h3>
+  <div class="aggnote">اكتب درجة كل فريق من الأجهزة اللي مع القادة. الأرقام دي على الجهاز ده بس ومش بتتزامن مع باقي الأجهزة.</div>
+  <div class="agghead"><span>ألعاب</span><span>تلمذة</span><span>مجلس</span></div>
+  ${TKEYS.map(t=>`<div class="aggteam" style="border-right:6px solid ${TEAMS[t].color}">
+    <div class="aggn">${TEAMS[t].name}</div>
+    <div class="agggrid">${['games','disc','majlis'].map(st=>`<input class="aggin" type="text" inputmode="numeric" data-st="${st}" data-t="${t}" value="${MANUAL[st][t]==null?'':String(MANUAL[st][t]).replace(/"/g,'')}">`).join('')}</div>
+  </div>`).join('')}
+  <div id="aggCalc"></div>
+  <div class="aggbts">
+    <button class="ghostbtn" id="aggFill">⬇️ املأ من الأجهزة</button>
+    <button class="ghostbtn" id="aggWin">🏆 إعلان الفائز</button>
+    <button class="ghostbtn" id="aggClose">إغلاق</button>
+  </div>
+  <div id="aggWinner"></div>`;
+ updateAggCalc();
+ $('aggSheet').querySelectorAll('.aggin').forEach(inp=>{
+   inp.addEventListener('input',()=>{MANUAL[inp.dataset.st][inp.dataset.t]=inp.value;saveManual();updateAggCalc();});
+ });
+ $('aggFill').onclick=()=>{const cur=mergedStages();['games','disc','majlis'].forEach(st=>TKEYS.forEach(t=>{MANUAL[st][t]=cur[st][t];}));saveManual();renderAgg();};
+ $('aggWin').onclick=()=>{const tot=manualTotals();const rk=[...TKEYS].sort((a,b)=>tot[b]-tot[a]);const w=rk[0];
+   $('aggWinner').innerHTML=`<div class="winbox" style="border-color:${TEAMS[w].color}">🏆 الفائز: ${TEAMS[w].name}<br>${tot[w]} نقطة</div>`;};
+ $('aggClose').onclick=()=>{$('aggModal').style.display='none';};
+}
+function updateAggCalc(){
+ const tot=manualTotals();
+ const rk=[...TKEYS].sort((a,b)=>tot[b]-tot[a]);
+ const c=$('aggCalc'); if(!c)return;
+ c.innerHTML=`<h3 style="margin-top:16px">المجموع</h3>
+  ${TKEYS.map(t=>`<div class="rankrow"><span class="dot" style="background:${TEAMS[t].color}"></span><span>${TEAMS[t].name}</span><span style="margin-inline-start:auto">${tot[t]}</span></div>`).join('')}
+  <h3 style="margin-top:16px">ترتيب الفرق</h3>
+  ${rk.map((t,i)=>`<div class="rankrow"><span>${['🥇','🥈','🥉','4️⃣'][i]}</span><span class="dot" style="background:${TEAMS[t].color}"></span><span>${TEAMS[t].name}</span><span style="margin-inline-start:auto">${tot[t]}</span></div>`).join('')}`;
+}
 function renderFinal(){
  const ms=mergedStages();
  const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
@@ -618,6 +673,11 @@ function renderFinal(){
  renderSyncLine();
  renderHistory();
 }
+$('btnAgg').onclick=()=>{
+ renderAgg();
+ $('aggModal').style.display='flex';
+ try{history.pushState({k:curTab,gsub:gsub,modal:1},'');}catch(e){}
+};
 $('btnWinner').onclick=()=>{
  const ms=mergedStages();
  const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
@@ -827,4 +887,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-  </html>
+ </html>
