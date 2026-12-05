@@ -200,6 +200,8 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 </header>
 
 <main>
+  <div class="datebar" id="gDateBar"><label for="dDate">الجمعة</label><input type="date" id="dDate"></div>
+  <div class="hint" id="dDateMsg" style="margin-top:-4px"></div>
   <!-- الرئيسية -->
   <section id="tab-home">
     <div class="home">
@@ -251,8 +253,6 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <section id="tab-disc" hidden>
    <div id="discList">
     <div class="hint" id="warn-disc"></div>
-    <div class="datebar"><label for="dDate">تاريخ الجمعة</label><input type="date" id="dDate"></div>
-    <div class="hint" id="dDateMsg" style="margin-top:-4px"></div>
     <div class="totbar" id="dSummary"></div>
     <div class="attbar" id="dAttBar"></div>
     <div id="groups"></div>
@@ -360,6 +360,17 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   </div>
 </div>
 
+<!-- اختيار الجمعة -->
+<div class="modal" id="friSheet">
+  <div class="sheet">
+    <h3 style="margin-top:0">الجمعة دي؟</h3>
+    <div class="hint">البرنامج يوم الجمعة بس. التاريخ ده هيستخدم في كل حاجة: الألعاب، المجلس، التلمذة، والنتيجة. وتقدر تغيّره في أي وقت من فوق.</div>
+    <div class="datebar" style="margin-top:10px"><label for="friPick">الجمعة</label><input type="date" id="friPick"></div>
+    <div class="hint" id="friMsg"></div>
+    <button class="primary" id="friDone">تمام</button>
+  </div>
+</div>
+
 <script>
 const TEAMS={
  red:{name:'الأحمر',color:'#e74c3c'},
@@ -371,7 +382,7 @@ const TKEYS=['red','green','blue','yellow'];
 const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
 const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
  deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:{red:[],green:[],blue:[],yellow:[]},
- roles:[],rolePicked:false,epoch:null,dev:null,shared:null,syncAt:0,pendingArch:[]});
+ roles:[],rolePicked:false,friday:null,epoch:null,dev:null,shared:null,syncAt:0,pendingArch:[]});
 let state=load();
 try{saveQuiet();}catch(e){}
 function load(){
@@ -392,6 +403,7 @@ function load(){
     :(okr.includes(s.role)?[s.role]:[]);
   d.rolePicked=!!s.rolePicked;
   d.epoch=(typeof s.epoch==='string'&&s.epoch)?s.epoch:(typeof s.fridayId==='string'&&s.fridayId?s.fridayId:null);
+  d.friday=(typeof s.friday==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.friday))?s.friday:((typeof s.dDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.dDate))?s.dDate:null);
   d.dev=(typeof s.dev==='string'&&s.dev.length>=8)?s.dev:null;
   d.pendingArch=Array.isArray(s.pendingArch)?s.pendingArch:[];
   d.shared=(s.shared&&typeof s.shared==='object')?s.shared:null;
@@ -618,8 +630,6 @@ function renderAttBar(){
 }
 function renderDisc(){
  renderAttBar();
- const dd=$('dDate');
- if(dd&&!dd.value)dd.value=lastFriday();
  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
  $('groups').innerHTML=state.groups.map((g,gi)=>{
   const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
@@ -699,10 +709,12 @@ function renderDisc(){
     $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');}});});
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
-$('dDate').onchange=()=>{state.dDate=$('dDate').value;saveQuiet();
+$('dDate').onchange=()=>{
  const v=$('dDate').value;
- if(v&&!isFriday(v))dateMsg('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة '+arDate(lastFriday()),1);
- else dateMsg('',0);};
+ if(!validDate(v)){dateMsg('التاريخ مش مظبوط — اختار الجمعة من جديد',1);return;}
+ if(!isFriday(v)){dateMsg('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة '+arDate(lastFriday()),1);return;}
+ state.friday=v;save();dateMsg('',0);renderFriday();render();
+};
 
 /* متابعة التلمذة (محلي على الجهاز) */
 let FOLLOW={};
@@ -714,6 +726,9 @@ function arWeekday(dstr){const d=new Date(String(dstr)+'T00:00:00');return isNaN
 function arDate(dstr){const d=new Date(String(dstr)+'T00:00:00');return isNaN(d)?String(dstr):d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});}
 function lastFriday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+7-5)%7));const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
 function dateMsg(txt,bad){const el=$('dDateMsg');if(!el)return;el.textContent=txt||'';el.style.color=bad?'#b71c1c':'#2e7d32';el.style.fontWeight='800';}
+function friKey(){return 'f-'+((state.friday&&/^\d{4}-\d{2}-\d{2}$/.test(state.friday))?state.friday:lastFriday());}
+function nextFridayStr(){const d=new Date();d.setHours(0,0,0,0);let add=(5-d.getDay()+7)%7;if(add===0)add=7;d.setDate(d.getDate()+add);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function renderFriday(){const f=(state.friday&&/^\d{4}-\d{2}-\d{2}$/.test(state.friday))?state.friday:lastFriday();const inp=$('dDate');if(inp&&inp.value!==f)inp.value=f;const tl=$('todayLine');if(tl)tl.textContent='برنامج الجمعة • '+arDate(f);}
 function kidKey(c){if(!c.id){c.id='k'+newId().slice(0,12);try{save();}catch(e){}}return c.id;}
 function allKids(){const a=[];state.groups.forEach(g=>(g.children||[]).forEach(c=>a.push(c)));return a;}
 function isLegacyKey(k){return /^(red|green|blue|yellow):\d+$/.test(k);}
@@ -744,7 +759,7 @@ function saveFollowSession(){
  pressSaveBtn();
  let snap=null;
  try{
-  const date=(($('dDate')&&$('dDate').value)||'')||lastFriday();
+  const date=(state.friday&&validDate(state.friday))?state.friday:lastFriday();
   if(!validDate(date)){folMsg('التاريخ مش مظبوط ('+date+') — اختار تاريخ الجمعة من جديد',1);return;}
   if(!isFriday(date)){dateMsg('التاريخ ده '+arWeekday(date)+' مش جمعة — الجمعة بس. أقرب جمعة '+arDate(lastFriday()),1);folMsg('التاريخ ده مش جمعة ('+arWeekday(date)+') — البرنامج يوم الجمعة بس. أقرب جمعة '+arDate(lastFriday()),1);return;}
   const kids=allKids();
@@ -1021,7 +1036,7 @@ function renderAgg(){
    inp.addEventListener('input',()=>{MANUAL[inp.dataset.st][inp.dataset.t]=inp.value;saveManual();updateAggCalc();});
  });
  $('aggSave').onclick=()=>{
-  const snap={date:new Date().toISOString(),epoch:state.epoch||('fri-'+newId().slice(0,12)),stages:manualMs(),manual:true};
+  const snap={date:friKey().slice(2),epoch:friKey()+'-m',stages:manualMs(),manual:true};
   state.pendingArch=(state.pendingArch||[]).filter(x=>x.epoch!==snap.epoch).concat([snap]);
   saveQuiet();
   flushArchive();
@@ -1085,15 +1100,17 @@ $('btnNewFriday').onclick=()=>{
  const ms=mergedStages();
  const any=TKEYS.some(t=>grandOfMs(ms,t)!==0);
  if(any){
-  const snap={date:new Date().toISOString(),epoch:state.epoch||('fri-'+newId().slice(0,12)),stages:ms};
+  const snap={date:friKey().slice(2),epoch:friKey(),stages:ms};
   state.pendingArch=(state.pendingArch||[]).concat([snap]);
   saveQuiet();
  }
  clearFridayLocal();
+ state.friday=nextFridayStr();
  save();
  flushArchive();
- pushReset();
  render();
+ renderFriday();
+ openFriSheet(state.friday);
 };
 async function flushArchive(){
  const q=state.pendingArch||[];
@@ -1164,20 +1181,35 @@ $('roleDone').onclick=()=>{
  applyNav(state.roles[0]);
  try{history.pushState({k:curTab,gsub:gsub},'');}catch(e){}
  schedulePush(300);
+ openFriSheet();
 };
 $('btnRole').onclick=openRoleSheet;
 $('btnRoleHome').onclick=openRoleSheet;
+function friMsgSet(t,bad){const e=$('friMsg');if(!e)return;e.textContent=t||'';e.style.color=bad?'#b71c1c':'#2e7d32';e.style.fontWeight='800';}
+function openFriSheet(pref){
+ const inp=$('friPick');if(!inp)return;
+ inp.value=pref||((state.friday&&validDate(state.friday))?state.friday:lastFriday());
+ friMsgSet('',0);
+ $('friSheet').style.display='flex';
+}
+$('friDone').onclick=()=>{
+ const v=$('friPick').value;
+ if(!validDate(v)){friMsgSet('التاريخ مش مظبوط — اختار الجمعة من جديد',1);return;}
+ if(!isFriday(v)){friMsgSet('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة '+arDate(lastFriday()),1);return;}
+ state.friday=v;save();
+ $('friSheet').style.display='none';
+ friMsgSet('',0);
+ renderFriday();render();
+};
 if(!state.rolePicked)setTimeout(openRoleSheet,300);
+else setTimeout(()=>openFriSheet(),300);
 function myDev(){if(!state.dev){state.dev=newId();saveQuiet();}return state.dev;}
 async function pull(){
  if(syncBusy||!navigator.onLine)return;
  syncBusy=true;updateChip();
  try{
-  const d=await rpc('awana_all',{p_key:SYNC.chan});
+  const d=await rpc('awana_all',{p_key:SYNC.chan,p_epoch:friKey()});
   if(!d||d.ok!==true)throw new Error(d&&d.err?d.err:'get');
-  const ep=d.epoch||'';
-  if(ep&&state.epoch&&ep!==state.epoch){state.epoch=ep;clearFridayLocal();save();}
-  else if(ep&&!state.epoch){state.epoch=ep;}
   state.shared={devices:d.devices||{},history:d.history||[]};
   state.syncAt=Date.now();lastOk=Date.now();syncErr='';saveQuiet();
   pollMs=8000;
@@ -1194,7 +1226,7 @@ async function push(){
   const loc=localStages();
   const doc={};
   state.roles.filter(st=>['games','disc','majlis'].includes(st)).forEach(st=>{doc[st]={red:loc[st].red,green:loc[st].green,blue:loc[st].blue,yellow:loc[st].yellow,at:Date.now()};});
-  const r=await rpc('awana_dev_put',{p_key:SYNC.chan,p_dev:myDev(),p_epoch:state.epoch||'',p_doc:doc});
+  const r=await rpc('awana_dev_put',{p_key:SYNC.chan,p_dev:myDev(),p_epoch:friKey(),p_doc:doc});
   if(!r||r.ok!==true)throw new Error(r&&r.err?r.err:'put');
   lastOk=Date.now();syncErr='';saveQuiet();
  }catch(e){dirty=true;syncErr=e.message||'net';}
@@ -1250,7 +1282,7 @@ function startConfetti(){
 function stopConfetti(){if(cfAnim)cancelAnimationFrame(cfAnim);cfAnim=null;}
 
 /* ---------- تشغيل ---------- */
-$('todayLine').textContent='برنامج الجمعة • '+new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+renderFriday();
 try{history.replaceState({k:'home',gsub:'home'},'');history.pushState({k:'home',gsub:'home'},'');}catch(e){}
 applyRole();
 render();
@@ -1261,4 +1293,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-                                               </html>
+   </html>
