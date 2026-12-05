@@ -147,6 +147,10 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .attrow button{flex:1;min-height:36px;border-radius:9px;border:1.5px solid #e0e0e0;background:#fff;font-family:inherit;font-size:13px;font-weight:800;color:var(--muted)}
 .attrow button.on.in{background:#e8f5e9;border-color:#27ae60;color:#1b5e20}
 .attrow button.on.out{background:#ffebee;border-color:#e74c3c;color:#b71c1c}
+.fullrow{margin-top:8px}
+.fullbtn{width:100%;min-height:42px;border:1.5px solid #a5d6a7;background:#e8f5e9;color:#1b5e20;border-radius:10px;font-family:inherit;font-weight:800;font-size:14px}
+.fullbtn:active{transform:scale(.97)}
+.fullbtn[disabled]{opacity:.45;background:#f5f5f5;border-color:#e0e0e0;color:#9e9e9e}
 .gpanel{position:relative}
 .pop{position:absolute;top:4px;left:50%;font-weight:900;font-size:19px;pointer-events:none;z-index:5;
  animation:popup .9s ease-out forwards;text-shadow:0 1px 3px rgba(255,255,255,.95)}
@@ -454,6 +458,48 @@ function neutralizeForward(){
  try{history.pushState({k:curTab,gsub:gsub,dsub:(curTab==='disc'?dsub:undefined)},'');}catch(e){}
 }
 window.addEventListener('popstate',e=>{onPopState(e.state||{});neutralizeForward();});
+/* سحب لليسار يبدأ من ناحية اليمين (RTL) = رجوع خطوة زي زرار الرجوع */
+function appBack(){
+ try{
+  if(curTab==='disc'){
+   if(dsub==='kid'){$('kidBack').click();return;}
+   if(dsub==='follow'){$('folBack').click();return;}
+   if(dsub==='add'){$('addBack').click();return;}
+   go('home');return;
+  }
+  if(curTab==='games'){if(gsub!=='home'){setGsub('home');return;}go('home');return;}
+  if(curTab==='home')return;
+  go('home');
+ }catch(e){}
+}
+(function(){
+ const EDGE=30,MIN=60,MAXDY=45;
+ let sx=0,sy=0,st=0,active=false,done=false;
+ function nearEdge(t){return (window.innerWidth-t.clientX)<=EDGE;}
+ document.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){active=false;return;}
+  const t=e.touches[0];
+  active=nearEdge(t);done=false;sx=t.clientX;sy=t.clientY;st=Date.now();
+ },{passive:true});
+ document.addEventListener('touchmove',e=>{
+  if(!active||done)return;
+  const t=e.touches[0];if(!t)return;
+  const dx=sx-t.clientX,dy=Math.abs(t.clientY-sy);
+  if(dy>MAXDY&&dx<MIN){active=false;return;}
+  if(dx>MIN&&dy<MAXDY){
+   done=true;active=false;
+   try{e.preventDefault();}catch(err){}
+   appBack();
+  }
+ },{passive:false});
+ document.addEventListener('touchend',e=>{
+  if(!active||done){active=false;return;}
+  const t=(e.changedTouches&&e.changedTouches[0])||null;
+  const dx=t?sx-t.clientX:0,dy=t?Math.abs(t.clientY-sy):0,dt=Date.now()-st;
+  active=false;
+  if(t&&dx>MIN&&dy<MAXDY&&dt<900){done=true;appBack();}
+ },{passive:true});
+})();
 function render(){
  if(curTab==='home'){renderSyncLine();return;}
  if(curTab==='games')renderGames();
@@ -570,6 +616,7 @@ function renderDisc(){
      <div class="dk-scores">
       ${FIELDS.map(f=>`<label>${f[1]}<input type="number" min="0" max="${f[2]}" inputmode="numeric" data-score="${gi}:${ci}:${f[0]}" value="${c.scores[f[0]]===null||c.scores[f[0]]===undefined?'':c.scores[f[0]]}" placeholder="/${f[2]}"${c.att==='out'?' disabled':''}></label>`).join('')}
      </div>
+     <div class="fullrow"><button class="fullbtn" data-full="${gi}:${ci}"${c.att==='out'?' disabled':''}>⭐ كامل 600</button></div>
      <div class="attrow">
       <button class="${c.att==='in'?'on in':''}" data-att="${gi}:${ci}:in">حاضر</button>
       <button class="${c.att==='out'?'on out':''}" data-att="${gi}:${ci}:out">غائب</button>
@@ -593,6 +640,18 @@ function renderDisc(){
   const c=state.groups[+gi].children[+ci];
   c.att=(c.att===val)?null:val;
   save();renderDisc();});
+ document.querySelectorAll('[data-full]').forEach(b=>b.onclick=()=>{
+  const [gi,ci]=b.dataset.full.split(':').map(Number);
+  const c=state.groups[gi].children[ci];
+  if(!c||c.att==='out')return;
+  FIELDS.forEach(f=>{c.scores[f[0]]=f[2];});
+  save();
+  document.querySelectorAll('[data-score="'+gi+':'+ci+'"]').forEach(i=>{
+   const f=i.dataset.score.split(':')[2];
+   const cap=FIELDS.find(x=>x[0]===f)[2];
+   i.value=cap;});
+  $('dkt-'+gi+'-'+ci).textContent=effScore(c)+'/600';
+  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');});
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
   if(!v||v<1||kidTaken(c.team,v,gi,ci)){alert('الرقم ده موجود قبل كده أو مش صحيح');i.value=c.num;return;}
