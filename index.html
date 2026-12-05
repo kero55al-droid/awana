@@ -1141,7 +1141,7 @@ function setFriday(v){
  if(v===old){state.friday=v;save();renderFriday();render();return;}
  syncFriBucket(old);
  state.friday=v;
- state.shared={devices:{},history:(state.shared&&state.shared.history)||[],fri:v};
+ state.shared={devices:{},history:(state.shared&&state.shared.history)||[],fri:friKey()};
  loadFriBucket(v);
  save();
  renderFriday();render();
@@ -1356,4 +1356,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-     </html>
+   </html>
