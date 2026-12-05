@@ -589,7 +589,7 @@ function renderGames(){
  $('gPanels').innerHTML=TKEYS.map(t=>`
   <div class="gpanel ${state.deduct[t]?'deduct':''}" id="gp-${t}">
    <div class="gp-head" style="background:${TEAMS[t].color}"><span>${TEAMS[t].name}</span><span class="tot" id="tot-${t}">${stageTotalShared('games',t)}</span></div>
-   <div class="gp-btns">${[50,100,150,200].map(v=>`<button data-add="${t}:${v}">${v}</button>`).join('')}</div>
+   <div class="gp-btns">${[25,50,100,200].map(v=>`<button data-add="${t}:${v}">${v}</button>`).join('')}</div>
    <div class="gp-tools">
     <button class="dedswitch" data-ded="${t}">${state.deduct[t]?'الخصم شغال ⛔':'خصم'}</button>
     <button data-undo="${t}" ${state.games[t].length?'':'disabled'}>تراجع ↩</button>
@@ -1481,4 +1481,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-</html>
+                           </html>
