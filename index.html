@@ -464,7 +464,7 @@ function allowedTab(k){
  if(k==='games')return r.includes('games');
  if(k==='disc')return r.includes('disc');
  if(k==='majlis')return r.includes('majlis');
- if(k==='final')return r.includes('games')||r.includes('majlis')||r.includes('agg');
+ if(k==='final')return r.includes('games')||r.includes('majlis')||r.includes('disc')||r.includes('agg');
  if(k==='agg')return r.includes('agg');
  return false;
 }
@@ -1526,4 +1526,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-</html>
+                                                                             </html>
