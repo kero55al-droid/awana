@@ -701,7 +701,7 @@ function renderDisc(){
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
 $('dDate').onchange=()=>{state.dDate=$('dDate').value;saveQuiet();
  const v=$('dDate').value;
- if(v&&!isFriday(v))dateMsg('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة: '+fmtArDate(lastFriday()),1);
+ if(v&&!isFriday(v))dateMsg('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة '+arDate(lastFriday()),1);
  else dateMsg('',0);};
 
 /* متابعة التلمذة (محلي على الجهاز) */
@@ -711,6 +711,7 @@ function saveFollowStore(){try{localStorage.setItem('awana-follow-v1',JSON.strin
 function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
 function isFriday(dstr){const d=new Date(String(dstr)+'T00:00:00');return !isNaN(d)&&d.getDay()===5;}
 function arWeekday(dstr){const d=new Date(String(dstr)+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('ar-EG',{weekday:'long'});}
+function arDate(dstr){const d=new Date(String(dstr)+'T00:00:00');return isNaN(d)?String(dstr):d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});}
 function lastFriday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+7-5)%7));const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
 function dateMsg(txt,bad){const el=$('dDateMsg');if(!el)return;el.textContent=txt||'';el.style.color=bad?'#b71c1c':'#2e7d32';el.style.fontWeight='800';}
 function kidKey(c){if(!c.id){c.id='k'+newId().slice(0,12);try{save();}catch(e){}}return c.id;}
@@ -745,7 +746,7 @@ function saveFollowSession(){
  try{
   const date=(($('dDate')&&$('dDate').value)||'')||lastFriday();
   if(!validDate(date)){folMsg('التاريخ مش مظبوط ('+date+') — اختار تاريخ الجمعة من جديد',1);return;}
-  if(!isFriday(date)){dateMsg('التاريخ ده '+arWeekday(date)+' مش جمعة — الجمعة بس. أقرب جمعة: '+fmtArDate(lastFriday()),1);folMsg('التاريخ ده مش جمعة ('+arWeekday(date)+') — البرنامج يوم الجمعة بس. أقرب جمعة: '+fmtArDate(lastFriday()),1);return;}
+  if(!isFriday(date)){dateMsg('التاريخ ده '+arWeekday(date)+' مش جمعة — الجمعة بس. أقرب جمعة '+arDate(lastFriday()),1);folMsg('التاريخ ده مش جمعة ('+arWeekday(date)+') — البرنامج يوم الجمعة بس. أقرب جمعة '+arDate(lastFriday()),1);return;}
   const kids=allKids();
   if(!kids.length){folMsg('مفيش أطفال متسجلين — ضيف أطفال في التلمذة الأول',1);return;}
   let withData=0;
@@ -1260,4 +1261,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-     </html>
+                                               </html>
