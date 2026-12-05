@@ -984,7 +984,7 @@ function renderPerfect(){
  const rowHtml=k=>{
   const recs=FOLLOW[k].slice().sort((a,b)=>a.date<b.date?1:-1);
   const info=followName(k,recs);
-  return `<div class="frow2"><span class="dot" style="background:${TEAMS[info.team]?TEAMS[info.team].color:'#999'}"></span><span class="fname2">${esc(info.name||('رقم '+info.num))}</span><span class="fmeta">٦٠٠/٦٠٠ × ٤</span></div>`;
+  return `<div class="frow2"><span class="dot" style="background:${TEAMS[info.team]?TEAMS[info.team].color:'#999'}"></span><span class="fname2">${esc(info.name||('رقم '+info.num))}</span><span class="fmeta">٤ جمعات</span></div>`;
  };
  let html='';
  buckets.forEach((ks,gi)=>{
