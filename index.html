@@ -122,6 +122,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .aggin{width:100%;box-sizing:border-box;border:1px solid #dfe3e6;border-radius:10px;padding:12px 6px;font:inherit;font-size:18px;font-weight:800;text-align:center;background:#fff}
 .aggin:focus{outline:2px solid var(--orange);border-color:var(--orange)}
 .aggbts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.aggsaved{font-size:13px;font-weight:800;color:#2e7d32;text-align:center;margin-top:8px;min-height:16px}
 .winbox{margin-top:12px;border:3px solid;border-radius:14px;padding:14px;text-align:center;font-weight:900;font-size:18px}
 .rankrow{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #f0f0f0;font-weight:800}
 .hrow{display:flex;flex-direction:column;gap:3px;width:100%;text-align:right;border:1px solid #eceff1;background:#fafafa;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-family:inherit;color:var(--ink)}
@@ -606,7 +607,7 @@ function renderHistory(){
   const w=ranked[0];
   const d=histSnap(h).date?new Date(histSnap(h).date):new Date(h.at||Date.now());
   return `<button class="hrow" data-hist="${i}">
-   <span class="hd">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}</span>
+   <span class="hd">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}${histSnap(h).manual?' (تجميع يدوي)':''}</span>
    <span class="hw">🏆 ${TEAMS[w].name} — ${grandOfMs(ms,w)} نقطة</span>
    <span class="hm">${ranked.map(t=>TEAMS[t].name+' '+grandOfMs(ms,t)).join(' • ')}</span>
   </button>`;}).join('');
@@ -617,7 +618,7 @@ function openHist(i){
  const snap=histSnap(row),ms=histMs(snap);
  const ranked=[...TKEYS].sort((a,b)=>grandOfMs(ms,b)-grandOfMs(ms,a));
  const d=snap.date?new Date(snap.date):new Date(row.at||Date.now());
- $('histSheet').innerHTML=`<h3 style="margin-top:0">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}</h3>
+ $('histSheet').innerHTML=`<h3 style="margin-top:0">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}${snap.manual?' (تجميع يدوي)':''}</h3>
   <div class="ftable">
    <div class="frow head"><span class="fname">الفريق</span><span class="fcol">ألعاب</span><span class="fcol">تلمذة</span><span class="fcol">مجلس</span><span class="ftot">المجموع</span></div>
    ${ranked.map((t,k)=>`<div class="frow"><span class="fname">${['🥇','🥈','🥉','4️⃣'][k]} ${TEAMS[t].name}</span><span class="fcol">${(ms.games||{})[t]||0}</span><span class="fcol">${(ms.disc||{})[t]||0}</span><span class="fcol">${(ms.majlis||{})[t]||0}</span><span class="ftot">${grandOfMs(ms,t)}</span></div>`).join('')}
@@ -645,12 +646,23 @@ function renderAgg(){
   <div class="aggbts">
     <button class="ghostbtn" id="aggFill">⬇️ املأ من الأجهزة</button>
     <button class="ghostbtn" id="aggWin">🏆 إعلان الفائز</button>
+    <button class="ghostbtn" id="aggSave">💾 حفظ في سجل الجمعات</button>
   </div>
+  <div id="aggSaved" class="aggsaved"></div>
   <div id="aggWinner"></div>`;
  updateAggCalc();
  $('aggWrap').querySelectorAll('.aggin').forEach(inp=>{
    inp.addEventListener('input',()=>{MANUAL[inp.dataset.st][inp.dataset.t]=inp.value;saveManual();updateAggCalc();});
  });
+ $('aggSave').onclick=()=>{
+  const snap={date:new Date().toISOString(),epoch:state.epoch||('fri-'+newId().slice(0,12)),stages:manualMs(),manual:true};
+  state.pendingArch=(state.pendingArch||[]).filter(x=>x.epoch!==snap.epoch).concat([snap]);
+  saveQuiet();
+  flushArchive();
+  const el=$('aggSaved');
+  if(el)el.textContent=navigator.onLine?'اتحفظت في سجل الجمعات ✓':'اتحفظت، وهتترفع أول ما النت يرجع ✓';
+  renderHistory();
+ };
  $('aggFill').onclick=()=>{const cur=mergedStages();['games','disc','majlis'].forEach(st=>TKEYS.forEach(t=>{MANUAL[st][t]=cur[st][t];}));saveManual();renderAgg();};
  $('aggWin').onclick=()=>{const tot=manualTotals();const rk=[...TKEYS].sort((a,b)=>tot[b]-tot[a]);const w=rk[0];
    $('aggWinner').innerHTML=`<div class="winbox" style="border-color:${TEAMS[w].color}">🏆 الفائز: ${TEAMS[w].name}<br>${tot[w]} نقطة</div>`;};
@@ -885,4 +897,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-  </html>
+ </html>
