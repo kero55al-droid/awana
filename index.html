@@ -383,6 +383,7 @@ function render(){
  if(curTab==='games')renderGames();
  else if(curTab==='disc')renderDisc();
  else if(curTab==='majlis')renderMajlis();
+ else if(curTab==='agg')renderAgg();
  else renderFinal();
 }
 
@@ -805,7 +806,6 @@ async function pull(){
   state.syncAt=Date.now();lastOk=Date.now();syncErr='';saveQuiet();
   pollMs=8000;
   flushArchive();
-  if(curTab==='agg')renderAgg();
  if(curTab==='final')renderFinal();else if(curTab==='majlis')renderMajlis();else if(curTab==='games')renderGames();
   renderSyncLine();
  }catch(e){syncErr=e.message||'net';pollMs=Math.min(pollMs*2,60000);}
@@ -885,4 +885,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+  </html>
