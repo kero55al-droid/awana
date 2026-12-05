@@ -80,6 +80,12 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .fld{display:flex;flex-direction:column;margin-bottom:6px}
 .fld input{padding:12px 10px;font-size:16px}
 .toast{font-size:13px;font-weight:800;color:#2e7d32;text-align:center;min-height:16px;margin-top:8px}
+.toast.ok{background:#e8f5e9;border:1.5px solid #a5d6a7;color:#1b5e20;border-radius:12px;padding:10px 12px;font-size:15px}
+.toast.bad{background:#ffebee;border:1.5px solid #ef9a9a;color:#b71c1c;border-radius:12px;padding:10px 12px;font-size:15px}
+#saveFollow{transition:transform .12s ease}
+#saveFollow:active{transform:scale(.97)}
+#saveFollow.saving{animation:savepress .5s ease-out;box-shadow:0 0 0 4px #ffe0a3,0 6px 16px rgba(240,124,28,.35);border-color:#f07c1c;background:#fff8e1;color:#8a4b00}
+@keyframes savepress{0%{transform:scale(1)}16%{transform:scale(.94)}32%{transform:scale(1.02) translateX(-3px)}48%{transform:translateX(3px)}64%{transform:translateX(-2px)}80%{transform:translateX(1px)}100%{transform:scale(1) translateX(0)}}
 .dk-top{display:flex;align-items:center;gap:7px;margin-bottom:7px}
 .dot{width:14px;height:14px;border-radius:50%;display:inline-block}
 .dk-name{font-weight:700}
@@ -605,22 +611,58 @@ function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');retu
 function kidKey(c){if(!c.id){c.id='k'+newId().slice(0,12);try{save();}catch(e){}}return c.id;}
 function allKids(){const a=[];state.groups.forEach(g=>(g.children||[]).forEach(c=>a.push(c)));return a;}
 function isLegacyKey(k){return /^(red|green|blue|yellow):\d+$/.test(k);}
+function folMsg(txt,bad){
+ const t=$('folToast');if(!t)return;
+ t.textContent=txt||'';
+ t.className='toast'+(txt?(bad?' bad':' ok'):'');
+ try{t.setAttribute('role','status');}catch(e){}
+ if(txt){try{t.scrollIntoView({block:'center'});}catch(e){}}
+}
+function pressSaveBtn(){
+ const b=$('saveFollow');if(!b)return;
+ b.classList.remove('saving');void b.offsetWidth;b.classList.add('saving');
+ setTimeout(()=>{try{b.classList.remove('saving');}catch(e){}},620);
+}
+function followArr(k){
+ let a=FOLLOW[k];
+ if(a&&!Array.isArray(a)&&typeof a==='object'){const o=a;a=Object.keys(o).map(x=>o[x]).filter(r=>r&&r.date);}
+ if(!Array.isArray(a))a=[];
+ FOLLOW[k]=a;return a;
+}
+function validDate(s){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||'')))return false;
+ const d=new Date(s+'T00:00:00');
+ return !isNaN(d)&&d.getDate()===+s.slice(8,10)&&(+s.slice(5,7))>=1&&(+s.slice(5,7))<=12;
+}
 function saveFollowSession(){
- const date=($('dDate')&&$('dDate').value)||todayStr();
- let n=0;
- state.groups.forEach(g=>g.children.forEach(c=>{
-  const absent=(c.att==='out');
-  const sc={};FIELDS.forEach(f=>{const v=absent?0:(c.scores?c.scores[f[0]]:null);sc[f[0]]=(v===undefined?null:v);});
-  const rec={date:date,team:c.team,num:c.num,name:c.name||'',s:sc,total:(absent?0:scoreOf(c)),absent:absent};
-  const k=kidKey(c);const arr=FOLLOW[k]||[];
-  const i=arr.findIndex(x=>x&&x.date===date);
-  if(i>=0)arr[i]=rec;else arr.push(rec);
-  arr.sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:0));
-  FOLLOW[k]=arr;n++;
- }));
- saveFollowStore();
- const t=$('folToast');
- if(t)t.textContent=n?('اتحفظت درجات '+n+' طفل بتاريخ '+date+' ✓'):'مفيش أطفال لسه';
+ pressSaveBtn();
+ try{
+  const date=(($('dDate')&&$('dDate').value)||'')||todayStr();
+  if(!validDate(date)){folMsg('التاريخ مش مظبوط ('+date+') — اختار تاريخ الجمعة من جديد',1);return;}
+  const kids=allKids();
+  if(!kids.length){folMsg('مفيش أطفال متسجلين — ضيف أطفال في التلمذة الأول',1);return;}
+  let withData=0;
+  state.groups.forEach(g=>(g.children||[]).forEach(c=>{
+   const absent=(c.att==='out');
+   const sc={};FIELDS.forEach(f=>{const v=absent?0:(c.scores?c.scores[f[0]]:null);sc[f[0]]=(v===undefined?null:v);});
+   if(absent||FIELDS.some(f=>sc[f[0]]!==null&&sc[f[0]]!==undefined))withData++;
+   const rec={date:date,team:c.team,num:c.num,name:c.name||'',s:sc,total:(absent?0:scoreOf(c)),absent:absent};
+   const k=kidKey(c);const arr=followArr(k);
+   const i=arr.findIndex(x=>x&&x.date===date);
+   if(i>=0)arr[i]=rec;else arr.push(rec);
+   arr.sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:0));
+  }));
+  let err='';
+  try{localStorage.setItem('awana-follow-v1',JSON.stringify(FOLLOW));}catch(e){err=(e&&e.name)||'error';}
+  if(err){folMsg('المتصفح رفض يحفظ البيانات ('+err+') — اقفل التطبيقات التانية أو افتح التطبيق تاني وجرب',1);return;}
+  let back=null;try{back=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');}catch(e){back=null;}
+  const saved=back?Object.keys(back).filter(k=>Array.isArray(back[k])&&back[k].some(r=>r&&r.date===date)).length:0;
+  if(!saved){folMsg('الحفظ مأكدش — البيانات مش موجودة بعد الحفظ. جرب تضغط تاني',1);return;}
+  if(!withData){folMsg('اتحفظ تاريخ '+date+' بس مفيش درجات متسجلة فيه',0);return;}
+  folMsg('اتحفظت درجات '+withData+' طفل بتاريخ '+date+' ✓',0);
+ }catch(e){
+  folMsg('حصل خطأ والحفظ مكملش: '+((e&&e.message)||'خطأ غير معروف'),1);
+ }
 }
 function migrateLegacyFollow(){
  let changed=false;
