@@ -247,6 +247,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <button class="backbtn" data-gback="1">↩ رجوع للألعاب</button>
       <div class="rankbar" id="gRank"></div>
       <div class="panels" id="gPanels"></div>
+      <button class="ghostbtn" id="gReset">🧹 تصفير درجات الألعاب</button>
     </div>
   </section>
 
@@ -383,7 +384,7 @@ const TKEYS=['red','green','blue','yellow'];
 const FIELDS=[['tasmi3','التسميع',300],['kitab','الكتاب المقدس',100],['solouk','السلوك',100],['hodour','الحضور',100]];
 const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
  deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:{red:[],green:[],blue:[],yellow:[]},
- roles:[],rolePicked:false,friday:null,epoch:null,dev:null,shared:null,syncAt:0,pendingArch:[]});
+ roles:[],rolePicked:false,friday:null,byFri:{},epoch:null,dev:null,shared:null,syncAt:0,pendingArch:[]});
 let state=load();
 try{saveQuiet();}catch(e){}
 function load(){
@@ -405,6 +406,7 @@ function load(){
   d.rolePicked=!!s.rolePicked;
   d.epoch=(typeof s.epoch==='string'&&s.epoch)?s.epoch:(typeof s.fridayId==='string'&&s.fridayId?s.fridayId:null);
   d.friday=(typeof s.friday==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.friday))?s.friday:((typeof s.dDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.dDate))?s.dDate:null);
+  d.byFri=(s.byFri&&typeof s.byFri==='object')?s.byFri:{};
   d.dev=(typeof s.dev==='string'&&s.dev.length>=8)?s.dev:null;
   d.pendingArch=Array.isArray(s.pendingArch)?s.pendingArch:[];
   d.shared=(s.shared&&typeof s.shared==='object')?s.shared:null;
@@ -700,6 +702,7 @@ function renderDisc(){
   const c=state.groups[gi].children[ci];
   if(!c||c.att==='out')return;
   FIELDS.forEach(f=>{c.scores[f[0]]=f[2];});
+  c.att='in';
   save();renderDisc();});
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
@@ -717,15 +720,22 @@ function renderDisc(){
    $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discForDate(t,chosenFri())}</span>`).join('');});
   i.addEventListener('change',()=>{const [gi,ci,f]=i.dataset.score.split(':');
    const cap=FIELDS.find(x=>x[0]===f)[2];const c=state.groups[+gi].children[+ci];
-   if(c.scores[f]!==null&&+i.value>cap){c.scores[f]=cap;i.value=cap;save();
-    $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');}});});
+   if(c.scores[f]!==null&&+i.value>cap){c.scores[f]=cap;i.value=cap;save();}
+   if((+c.scores[f]||0)>0&&c.att!=='in'&&c.att!=='out'){c.att='in';save();renderDisc();return;}
+   $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');});});
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
+$('gReset').onclick=()=>{
+ if(!confirm('تصفير درجات الألعاب للجمعة '+arDate(chosenFri())+'؟\nالدرجات اللي في سجل الجمعات مش هتتأثر.'))return;
+ TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
+ syncFriBucket();
+ save();renderGames();
+};
 $('dDate').onchange=()=>{
  const v=$('dDate').value;
  if(!validDate(v)){dateMsg('التاريخ مش مظبوط — اختار الجمعة من جديد',1);return;}
  if(!isFriday(v)){dateMsg('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة '+arDate(lastFriday()),1);return;}
- state.friday=v;save();dateMsg('',0);renderFriday();render();
+ dateMsg('',0);setFriday(v);
 };
 
 /* متابعة التلمذة (محلي على الجهاز) */
@@ -1101,6 +1111,33 @@ $('btnWinner').onclick=()=>{
  $('ovClose').onclick=()=>{$('ov').style.display='none';stopConfetti();};
  startConfetti();};
 
+function syncFriBucket(k){
+ state.byFri=state.byFri||{};
+ const key=k||chosenFri();
+ const cp=a=>Array.isArray(a)?a.slice():[];
+ state.byFri[key]={games:{red:cp(state.games.red),green:cp(state.games.green),blue:cp(state.games.blue),yellow:cp(state.games.yellow)},
+  majlis:{red:cp(state.majlis.red),green:cp(state.majlis.green),blue:cp(state.majlis.blue),yellow:cp(state.majlis.yellow)},
+  drawn:cp(state.drawn),
+  deduct:{red:!!state.deduct.red,green:!!state.deduct.green,blue:!!state.deduct.blue,yellow:!!state.deduct.yellow}};
+}
+function loadFriBucket(k){
+ const b=(state.byFri||{})[k]||{};
+ TKEYS.forEach(t=>{
+  state.games[t]=Array.isArray((b.games||{})[t])?b.games[t].slice():[];
+  state.majlis[t]=Array.isArray((b.majlis||{})[t])?b.majlis[t].slice():[];
+  state.deduct[t]=!!((b.deduct||{})[t]);
+ });
+ state.drawn=Array.isArray(b.drawn)?b.drawn.slice():[];
+}
+function setFriday(v){
+ const old=chosenFri();
+ if(v===old){state.friday=v;save();renderFriday();render();return;}
+ syncFriBucket(old);
+ state.friday=v;
+ loadFriBucket(v);
+ save();
+ renderFriday();render();
+}
 function clearFridayLocal(){
  TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
  state.drawn=[];state.majlis={red:[],green:[],blue:[],yellow:[]};
@@ -1116,8 +1153,10 @@ $('btnNewFriday').onclick=()=>{
   state.pendingArch=(state.pendingArch||[]).concat([snap]);
   saveQuiet();
  }
+ syncFriBucket(chosenFri());
  clearFridayLocal();
  state.friday=nextFridayStr();
+ loadFriBucket(state.friday);
  save();
  flushArchive();
  render();
@@ -1210,10 +1249,9 @@ $('friDone').onclick=()=>{
  const v=$('friPick').value;
  if(!validDate(v)){friMsgSet('التاريخ مش مظبوط — اختار الجمعة من جديد',1);return;}
  if(!isFriday(v)){friMsgSet('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة '+arDate(lastFriday()),1);return;}
- state.friday=v;save();
  $('friSheet').style.display='none';
  friMsgSet('',0);
- renderFriday();render();
+ setFriday(v);
 };
 if(!state.rolePicked)setTimeout(openRoleSheet,300);
 else setTimeout(()=>openFriSheet(),300);
