@@ -420,8 +420,7 @@ document.querySelectorAll('[data-gback]').forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab,'home'));
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,'home'));
-window.addEventListener('popstate',e=>{
- const st=e.state||{};
+function onPopState(st){
  if(st.k==='disc'){showDsub(['add','follow','kid'].includes(st.dsub)?st.dsub:'list');return;}
  if(st.modal){const hm=$('histModal');if(hm)hm.style.display='none';const am=$('aggModal');if(am)am.style.display='none';return;}
  const wasHome=(curTab==='home');
@@ -431,7 +430,12 @@ window.addEventListener('popstate',e=>{
   return;
  }
  applyNav(st.k,st.gsub||'home');
-});
+}
+/* الرجوع شغال من الناحيتين: بعد أي رجوع نلغي أي صفحة "قدام" عشان السحب من يمين الشاشة ما يرجّعكش لنفس المكان */
+function neutralizeForward(){
+ try{history.pushState({k:curTab,gsub:gsub,dsub:(curTab==='disc'?dsub:undefined)},'');}catch(e){}
+}
+window.addEventListener('popstate',e=>{onPopState(e.state||{});neutralizeForward();});
 function render(){
  if(curTab==='home'){renderSyncLine();return;}
  if(curTab==='games')renderGames();
