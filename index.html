@@ -54,6 +54,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .dk{border:1.5px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:8px;background:#fcfdfd}
 .datebar{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #eceff1;border-radius:12px;padding:8px 10px;margin-bottom:10px}
 .datebar label{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.datebar label.ar{font-size:12.5px;color:#37474f}
 .datebar input{flex:1;min-width:0;font-family:inherit;font-size:15px;font-weight:800;border:1px solid #dfe3e6;border-radius:9px;padding:8px;text-align:center;color:var(--ink)}
 .frow2{display:flex;align-items:center;gap:8px;padding:11px 4px;border-bottom:1px solid #f2f2f2;font-weight:800;width:100%;background:#fff;border:0;border-bottom:1px solid #f2f2f2;font-family:inherit;font-size:15px;color:var(--ink);text-align:right}
 .frow2 .fname2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -200,7 +201,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 </header>
 
 <main>
-  <div class="datebar" id="gDateBar"><label for="dDate">الجمعة</label><input type="date" id="dDate"></div>
+  <div class="datebar" id="gDateBar"><label for="dDate" id="dDateAr" class="ar">الجمعة</label><input type="date" id="dDate"></div>
   <div class="hint" id="dDateMsg" style="margin-top:-4px"></div>
   <!-- الرئيسية -->
   <section id="tab-home">
@@ -365,7 +366,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <div class="sheet">
     <h3 style="margin-top:0">الجمعة دي؟</h3>
     <div class="hint">البرنامج يوم الجمعة بس. التاريخ ده هيستخدم في كل حاجة: الألعاب، المجلس، التلمذة، والنتيجة. وتقدر تغيّره في أي وقت من فوق.</div>
-    <div class="datebar" style="margin-top:10px"><label for="friPick">الجمعة</label><input type="date" id="friPick"></div>
+    <div class="datebar" style="margin-top:10px"><label for="friPick" id="friPickAr" class="ar">الجمعة</label><input type="date" id="friPick"></div>
     <div class="hint" id="friMsg"></div>
     <button class="primary" id="friDone">تمام</button>
   </div>
@@ -420,6 +421,17 @@ const gamesTotal=t=>sum(state.games[t]);
 const scoreOf=c=>FIELDS.reduce((x,f)=>x+(+c.scores[f[0]]||0),0);
 const effScore=c=>(c.att==='out'?0:scoreOf(c));
 const discTotal=t=>sum(state.groups.flatMap(g=>g.children.filter(c=>c.team===t).map(effScore)));
+const chosenFri=()=>((state.friday&&/^\d{4}-\d{2}-\d{2}$/.test(state.friday))?state.friday:lastFriday());
+function discForDate(t,date){
+ let s=0;
+ state.groups.forEach(g=>(g.children||[]).forEach(c=>{
+  if(c.team!==t)return;
+  const rec=(FOLLOW[kidKey(c)]||[]).find(r=>r&&r.date===date);
+  if(rec){if(!rec.absent)s+=(+rec.total||0);}
+  else if(c.att!=='out')s+=effScore(c);
+ }));
+ return s;
+}
 const majlisTotal=t=>sum(state.majlis[t]||[]);
 const grandTotal=t=>gamesTotal(t)+discTotal(t)+majlisTotal(t);
 const maxKidNum=()=>state.groups.flatMap(g=>g.children).reduce((m,c)=>Math.max(m,+c.num||0),0);
@@ -630,7 +642,7 @@ function renderAttBar(){
 }
 function renderDisc(){
  renderAttBar();
- $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
+ $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discForDate(t,chosenFri())}</span>`).join('');
  $('groups').innerHTML=state.groups.map((g,gi)=>{
   const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
   return `
@@ -702,7 +714,7 @@ function renderDisc(){
    let v=i.value===''?null:Math.max(0,Math.min(cap,parseInt(i.value)||0));
    c.scores[f]=v;save();
    $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');
-   $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');});
+   $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discForDate(t,chosenFri())}</span>`).join('');});
   i.addEventListener('change',()=>{const [gi,ci,f]=i.dataset.score.split(':');
    const cap=FIELDS.find(x=>x[0]===f)[2];const c=state.groups[+gi].children[+ci];
    if(c.scores[f]!==null&&+i.value>cap){c.scores[f]=cap;i.value=cap;save();
@@ -728,7 +740,7 @@ function lastFriday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate
 function dateMsg(txt,bad){const el=$('dDateMsg');if(!el)return;el.textContent=txt||'';el.style.color=bad?'#b71c1c':'#2e7d32';el.style.fontWeight='800';}
 function friKey(){return 'f-'+((state.friday&&/^\d{4}-\d{2}-\d{2}$/.test(state.friday))?state.friday:lastFriday());}
 function nextFridayStr(){const d=new Date();d.setHours(0,0,0,0);let add=(5-d.getDay()+7)%7;if(add===0)add=7;d.setDate(d.getDate()+add);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function renderFriday(){const f=(state.friday&&/^\d{4}-\d{2}-\d{2}$/.test(state.friday))?state.friday:lastFriday();const inp=$('dDate');if(inp&&inp.value!==f)inp.value=f;const tl=$('todayLine');if(tl)tl.textContent='برنامج الجمعة • '+arDate(f);}
+function renderFriday(){const f=chosenFri();const inp=$('dDate');if(inp&&inp.value!==f)inp.value=f;const tl=$('todayLine');if(tl)tl.textContent='برنامج الجمعة • '+arDate(f);const la=$('dDateAr');if(la)la.textContent='الجمعة '+arDate(f);}
 function kidKey(c){if(!c.id){c.id='k'+newId().slice(0,12);try{save();}catch(e){}}return c.id;}
 function allKids(){const a=[];state.groups.forEach(g=>(g.children||[]).forEach(c=>a.push(c)));return a;}
 function isLegacyKey(k){return /^(red|green|blue|yellow):\d+$/.test(k);}
@@ -952,7 +964,7 @@ function renderMajlis(){
 /* ---------- النتيجة (من النقاط المشتركة) ---------- */
 function localStages(){
  const o={games:{},disc:{},majlis:{}};
- TKEYS.forEach(t=>{o.games[t]=gamesTotal(t);o.disc[t]=discTotal(t);o.majlis[t]=majlisTotal(t);});
+ TKEYS.forEach(t=>{o.games[t]=gamesTotal(t);o.disc[t]=discForDate(t,chosenFri());o.majlis[t]=majlisTotal(t);});
  return o;
 }
 function serverDevices(){return (state.shared&&state.shared.devices)||{};}
@@ -1189,9 +1201,11 @@ function friMsgSet(t,bad){const e=$('friMsg');if(!e)return;e.textContent=t||'';e
 function openFriSheet(pref){
  const inp=$('friPick');if(!inp)return;
  inp.value=pref||((state.friday&&validDate(state.friday))?state.friday:lastFriday());
+ const la=$('friPickAr');if(la)la.textContent='الجمعة '+arDate(inp.value);
  friMsgSet('',0);
  $('friSheet').style.display='flex';
 }
+$('friPick').oninput=$('friPick').onchange=()=>{const la=$('friPickAr');const v=$('friPick').value;if(la)la.textContent=validDate(v)?('الجمعة '+arDate(v)):'الجمعة';};
 $('friDone').onclick=()=>{
  const v=$('friPick').value;
  if(!validDate(v)){friMsgSet('التاريخ مش مظبوط — اختار الجمعة من جديد',1);return;}
@@ -1293,4 +1307,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-   </html>
+ </html>
