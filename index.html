@@ -456,7 +456,17 @@ function teamChip(t,extra){return `<button class="chip" data-team="${t}" style="
 /* ---------- التبويبات ---------- */
 let curTab='home';
 let gsub='home';
-function allowedTab(k){return !state.rolePicked||k==='home'||k==='final'||k==='agg'||state.roles.includes(k);}
+function allowedTab(k){
+ if(!state.rolePicked)return true;
+ if(k==='home')return true;
+ const r=state.roles;
+ if(k==='games')return r.includes('games');
+ if(k==='disc')return r.includes('disc');
+ if(k==='majlis')return r.includes('majlis');
+ if(k==='final')return r.includes('games')||r.includes('majlis')||r.includes('agg');
+ if(k==='agg')return r.includes('agg');
+ return false;
+}
 function applyRole(){
  document.querySelectorAll('#tabs button').forEach(b=>{b.hidden=!allowedTab(b.dataset.tab);});
  document.querySelectorAll('.homebtns [data-go]').forEach(b=>{b.hidden=!allowedTab(b.dataset.go);});
