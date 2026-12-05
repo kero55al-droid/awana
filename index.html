@@ -181,6 +181,9 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .hrow .hw{font-size:15px;font-weight:900}
 .hrow .hm{font-size:12px;color:var(--muted)}
 .hrow:active{transform:translateY(1px)}
+.hrowwrap{position:relative;margin-bottom:8px}
+.hrowwrap .hrow{margin-bottom:0;padding-left:46px}
+.hdel{position:absolute;left:8px;top:50%;transform:translateY(-50%);border:1px solid #ffcdd2;background:#fff;color:#c62828;border-radius:10px;width:34px;height:34px;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .chipst{display:inline-block;margin-top:7px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid transparent}
 .chipst.ok{background:#e8f5e9;color:#2e7d32;border-color:#c8e6c9}
 .chipst.busy{background:#fff8e1;color:#a16207;border-color:#ffe0a3}
@@ -322,6 +325,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     <div class="card">
       <h3>سجل الجمعات</h3>
       <div id="histList"></div>
+      <button class="ghostbtn" id="histClear">🧹 مسح السجل كله</button>
     </div>
     <button class="primary big" id="btnWinner">🎉 إعلان الفائز</button>
     <button class="ghostbtn" id="btnNewFriday">🔁 جمعة جديدة (تصفير النقاط مع الاحتفاظ بالقوائم)</button>
@@ -1087,13 +1091,56 @@ function renderHistory(){
   const ranked=[...TKEYS].sort((a,b)=>grandOfMs(ms,b)-grandOfMs(ms,a));
   const w=ranked[0];
   const d=histSnap(h).date?new Date(histSnap(h).date):new Date(h.at||Date.now());
-  return `<button class="hrow" data-hist="${i}">
-   <span class="hd">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}${histSnap(h).manual?' (تجميع يدوي)':''}</span>
-   <span class="hw">🏆 ${TEAMS[w].name} — ${grandOfMs(ms,w)} نقطة</span>
-   <span class="hm">${ranked.map(t=>TEAMS[t].name+' '+grandOfMs(ms,t)).join(' • ')}</span>
-  </button>`;}).join('');
+  return `<div class="hrowwrap">
+   <button class="hrow" data-hist="${i}">
+    <span class="hd">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}${histSnap(h).manual?' (تجميع يدوي)':''}</span>
+    <span class="hw">🏆 ${TEAMS[w].name} — ${grandOfMs(ms,w)} نقطة</span>
+    <span class="hm">${ranked.map(t=>TEAMS[t].name+' '+grandOfMs(ms,t)).join(' • ')}</span>
+   </button>
+   <button class="hdel" data-hdel="${esc(h.epoch||'')}" title="حذف الجمعة من السجل">🗑</button>
+  </div>`;}).join('');
  document.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>openHist(+b.dataset.hist));
+ document.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>delHist(b.dataset.hdel));
 }
+async function delHist(epoch){
+ if(!epoch)return;
+ const rows=histRows();
+ if(!confirm('حذف الجمعة دي من سجل الجمعات؟ الحذف نهائي.'))return;
+ const backup=rows.slice();
+ state.shared.history=rows.filter(r=>r.epoch!==epoch);
+ state.pendingArch=(state.pendingArch||[]).filter(x=>x.epoch!==epoch);
+ saveQuiet();renderHistory();
+ try{
+  const r=await rpc('awana_hist_del',{p_key:SYNC.chan,p_epoch:epoch});
+  if(!r||r.ok!==true)throw new Error(r&&r.err?r.err:'del');
+ }catch(err){
+  state.shared.history=backup;saveQuiet();renderHistory();
+  alert('الحذف مشي — جرّب تاني لما النت يشتغل');
+  return;
+ }
+ pull();
+}
+async function clearHist(){
+ const rows=histRows();
+ const pend=(state.pendingArch||[]).length;
+ if(!rows.length&&!pend){alert('السجل فاضي أصلاً');return;}
+ if(!confirm('مسح سجل الجمعات كله ('+rows.length+' جمعة)؟ الحذف نهائي.'))return;
+ if(!confirm('متأكد؟ مفيش رجوع بعد كده.'))return;
+ const backup=rows.slice(),backupPend=(state.pendingArch||[]).slice();
+ state.shared.history=[];state.pendingArch=[];
+ saveQuiet();renderHistory();
+ try{
+  const r=await rpc('awana_hist_clear',{p_key:SYNC.chan});
+  if(!r||r.ok!==true)throw new Error(r&&r.err?r.err:'clear');
+ }catch(err){
+  state.shared.history=backup;state.pendingArch=backupPend;saveQuiet();renderHistory();
+  alert('المسح مشي — جرّب تاني لما النت يشتغل');
+  return;
+ }
+ pull();
+}
+const histClearBtn=document.getElementById('histClear');
+if(histClearBtn)histClearBtn.onclick=()=>clearHist();
 function openHist(i){
  const row=histRows()[i];if(!row)return;
  const snap=histSnap(row),ms=histMs(snap);
