@@ -262,7 +262,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     <button class="ghostbtn" id="saveFollow">💾 حفظ متابعة التلمذة</button>
     <button class="ghostbtn" id="openFollow">📈 متابعة التلمذة</button>
     <div class="toast" id="folToast"></div>
-    <div class="hint" style="text-align:center">كل مجموعة ليها اسم سفر من الكتاب المقدس واسم الخادم. كل طفل: تسميع من 300، الكتاب المقدس من 100، السلوك من 100، الحضور من 100.</div>
+    <div class="hint" style="text-align:center">كل مجموعة ليها اسم كتاب واسم الخادم. كل طفل: تسميع من 300، الكتاب المقدس من 100، السلوك من 100، الحضور من 100.</div>
    </div>
    <div id="discFollow" hidden>
     <button class="ghostbtn" id="folBack">→ رجوع للتلمذة</button>
@@ -651,7 +651,7 @@ function renderDisc(){
   return `
   <div class="gcard">
    <div class="ghead">
-    <div class="gfield"><span class="glab">اسم السفر</span><input data-gbook="${gi}" value="${esc(g.book)}" placeholder="مثال: يوحنا"></div>
+    <div class="gfield"><span class="glab">اسم الكتاب</span><input data-gbook="${gi}" value="${esc(g.book)}" placeholder="مثال: يوحنا"></div>
     <div class="gfield"><span class="glab">اسم الخادم</span><input data-gserv="${gi}" value="${esc(g.servant)}" placeholder="اسم الخادم"></div>
     <button class="dk-del" data-gdel="${gi}" title="حذف المجموعة">🗑</button>
    </div>
@@ -1356,4 +1356,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-   </html>
+ </html>
