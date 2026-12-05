@@ -233,7 +233,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <button class="backbtn" data-gback="1">↩ رجوع للألعاب</button>
       <div class="card" style="margin-top:10px">
         <h3>السحب 🎲</h3>
-        <div class="maxrow">أكبر رقم موجود في الفرق: <input id="maxNum" type="number" min="1" inputmode="numeric"></div>
+        <div class="maxrow">آخر رقم في السحب: <input id="maxNum" type="number" min="1" inputmode="numeric"></div>
         <div class="picked" id="pkNum">؟</div>
         <button class="primary" id="pkNext">اسحب رقم</button>
         <button class="ghostbtn" id="pkUndo">تراجع عن آخر رقم ↩</button>
@@ -437,8 +437,7 @@ function discForDate(t,date){
 }
 const majlisTotal=t=>sum(state.majlis[t]||[]);
 const grandTotal=t=>gamesTotal(t)+discTotal(t)+majlisTotal(t);
-const maxKidNum=()=>state.groups.flatMap(g=>g.children).reduce((m,c)=>Math.max(m,+c.num||0),0);
-const effMax=()=>state.maxNum||maxKidNum()||20;
+const effMax=()=>state.maxNum||20;
 function teamChip(t,extra){return `<button class="chip" data-team="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}${extra||''}</button>`;}
 
 /* ---------- التبويبات ---------- */
@@ -648,9 +647,10 @@ function kidNumAnywhere(team,num){
  }
  return null;
 }
-function nextNum(team){
+function nextNum(gi){
+ const g=state.groups[gi];if(!g)return 1;
  let mx=0;
- state.groups.forEach(g=>g.children.forEach(c=>{if(c.team===team)mx=Math.max(mx,+c.num||0);}));
+ (g.children||[]).forEach(c=>{mx=Math.max(mx,+c.num||0);});
  return mx+1;
 }
 function kidNumOther(team,num,skipG,skipC){
@@ -666,7 +666,7 @@ function kidNumOther(team,num,skipG,skipC){
 }
 function renderAddNum(){
  const e=document.getElementById('addNumHint');
- if(e)e.textContent='رقم الطفل: '+nextNum(moTeam)+' (بيتحدد تلقائي)';
+ if(e)e.textContent='رقم الطفل: '+nextNum(moGroup)+' (بيتحدد تلقائي)';
 }
 function kidByName(team,name,skipG,skipC){
  const nm=normName(name);if(!nm)return null;
@@ -762,8 +762,8 @@ function renderDisc(){
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
   if(!v||v<1){alert('الرقم مش صحيح');i.value=c.num;return;}
-  const dup=kidNumOther(c.team,v,gi,ci);
-  if(dup){alert('الرقم '+v+' مستخدم للطفل «'+(dup.c.name||'بدون اسم')+'» في مجموعة '+groupLabel(dup.g)+' — اختار رقم تاني.');i.value=c.num;return;}
+  const dup=kidNumIn(c.team,v,gi,ci);
+  if(dup){alert('الرقم '+v+' مستخدم في نفس المجموعة للطفل «'+(dup.c.name||'بدون اسم')+'» — اختار رقم تاني.');i.value=c.num;return;}
   c.num=v;save();});
  document.querySelectorAll('[data-knm]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knm.split(':').map(Number);state.groups[gi].children[ci].name=i.value.trim();save();});
@@ -1005,7 +1005,7 @@ $('moAdd').onclick=()=>{
  const nm=$('moName').value.trim();
  const byName=kidByName(moTeam,nm,-1,-1);
  if(byName){alert('الطفل «'+nm+'» موجود قبل كده في مجموعة '+groupLabel(byName.g)+' — الفريق '+TEAMS[moTeam].name+'، رقم '+byName.c.num);return;}
- const num=nextNum(moTeam);
+ const num=nextNum(moGroup);
  state.groups[moGroup].children.push({id:'k'+newId().slice(0,12),team:moTeam,num:num,name:nm,scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
  save();$('moName').value='';
  $('addToast').textContent='تمت إضافة '+(nm?'«'+nm+'» ':'')+'برقم '+num+' ✓';
@@ -1413,4 +1413,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
-       </html>
+ </html>
