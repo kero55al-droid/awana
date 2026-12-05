@@ -64,6 +64,9 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .hist2 .hscores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;font-weight:800}
 .hist2 .hscores span b{display:block;font-size:10px;color:var(--muted);font-weight:800;margin-bottom:2px}
 .hist2 .htot{margin-top:8px;text-align:left;font-weight:900;font-size:15px}
+.dk.absent{background:#f6f6f6}
+.dk.absent .dk-top,.dk.absent .dk-scores{opacity:.55}
+.dk.absent .dk-scores input{background:#ececec;color:#9e9e9e}
 .gcard{background:#fff;border:1.5px solid #eceff1;border-radius:16px;padding:12px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .ghead{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px}
 .gfield{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -376,7 +379,8 @@ const sum=a=>a.reduce((x,y)=>x+y,0);
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gamesTotal=t=>sum(state.games[t]);
 const scoreOf=c=>FIELDS.reduce((x,f)=>x+(+c.scores[f[0]]||0),0);
-const discTotal=t=>sum(state.groups.flatMap(g=>g.children.filter(c=>c.team===t).map(scoreOf)));
+const effScore=c=>(c.att==='out'?0:scoreOf(c));
+const discTotal=t=>sum(state.groups.flatMap(g=>g.children.filter(c=>c.team===t).map(effScore)));
 const majlisTotal=t=>sum(state.majlis[t]||[]);
 const grandTotal=t=>gamesTotal(t)+discTotal(t)+majlisTotal(t);
 const maxKidNum=()=>state.groups.flatMap(g=>g.children).reduce((m,c)=>Math.max(m,+c.num||0),0);
@@ -534,15 +538,15 @@ function renderDisc(){
    </div>
    <div class="gatt"><span class="sm">${g.children.length} طفل</span><span class="sm">حاضر ${a.in}</span><span class="sm">غائب ${a.out}</span><span class="sm">لم يُسجَّل ${a.none}</span></div>
    ${g.children.length?g.children.map((c,ci)=>`
-    <div class="dk" style="border-right:5px solid ${TEAMS[c.team].color}">
+    <div class="dk${c.att==='out'?' absent':''}" style="border-right:5px solid ${TEAMS[c.team].color}">
      <div class="dk-top">
       <input class="num2" type="number" min="1" inputmode="numeric" value="${c.num}" data-knum="${gi}:${ci}">
       <input class="nm2" type="text" value="${esc(c.name)}" placeholder="الاسم (اختياري)" data-knm="${gi}:${ci}">
-      <span class="dk-total" id="dkt-${gi}-${ci}">${scoreOf(c)}/600</span>
+      <span class="dk-total" id="dkt-${gi}-${ci}">${c.att==='out'?'غائب':effScore(c)+'/600'}</span>
       <button class="dk-del" data-kdel="${gi}:${ci}">✕</button>
      </div>
      <div class="dk-scores">
-      ${FIELDS.map(f=>`<label>${f[1]}<input type="number" min="0" max="${f[2]}" inputmode="numeric" data-score="${gi}:${ci}:${f[0]}" value="${c.scores[f[0]]===null||c.scores[f[0]]===undefined?'':c.scores[f[0]]}" placeholder="/${f[2]}"></label>`).join('')}
+      ${FIELDS.map(f=>`<label>${f[1]}<input type="number" min="0" max="${f[2]}" inputmode="numeric" data-score="${gi}:${ci}:${f[0]}" value="${c.scores[f[0]]===null||c.scores[f[0]]===undefined?'':c.scores[f[0]]}" placeholder="/${f[2]}"${c.att==='out'?' disabled':''}></label>`).join('')}
      </div>
      <div class="attrow">
       <button class="${c.att==='in'?'on in':''}" data-att="${gi}:${ci}:in">حاضر</button>
@@ -579,12 +583,12 @@ function renderDisc(){
    const cap=FIELDS.find(x=>x[0]===f)[2];
    let v=i.value===''?null:Math.max(0,Math.min(cap,parseInt(i.value)||0));
    c.scores[f]=v;save();
-   $('dkt-'+gi+'-'+ci).textContent=scoreOf(c)+'/600';
+   $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');
    $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');});
   i.addEventListener('change',()=>{const [gi,ci,f]=i.dataset.score.split(':');
    const cap=FIELDS.find(x=>x[0]===f)[2];const c=state.groups[+gi].children[+ci];
    if(c.scores[f]!==null&&+i.value>cap){c.scores[f]=cap;i.value=cap;save();
-    $('dkt-'+gi+'-'+ci).textContent=scoreOf(c)+'/600';}});});
+    $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');}});});
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
 $('dDate').onchange=()=>{state.dDate=$('dDate').value;saveQuiet();};
@@ -601,8 +605,9 @@ function saveFollowSession(){
  const date=($('dDate')&&$('dDate').value)||todayStr();
  let n=0;
  state.groups.forEach(g=>g.children.forEach(c=>{
-  const sc={};FIELDS.forEach(f=>{const v=c.scores?c.scores[f[0]]:null;sc[f[0]]=(v===undefined?null:v);});
-  const rec={date:date,team:c.team,num:c.num,name:c.name||'',s:sc,total:scoreOf(c)};
+  const absent=(c.att==='out');
+  const sc={};FIELDS.forEach(f=>{const v=absent?0:(c.scores?c.scores[f[0]]:null);sc[f[0]]=(v===undefined?null:v);});
+  const rec={date:date,team:c.team,num:c.num,name:c.name||'',s:sc,total:(absent?0:scoreOf(c)),absent:absent};
   const k=kidKey(c);const arr=FOLLOW[k]||[];
   const i=arr.findIndex(x=>x&&x.date===date);
   if(i>=0)arr[i]=rec;else arr.push(rec);
@@ -641,7 +646,7 @@ function openKidFollow(k){
  $('kidHist').innerHTML=recs.map(r=>{
   const d=new Date(r.date+'T00:00:00');
   const ds=isNaN(d)?r.date:d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  return `<div class="hist2"><div class="hdate">${ds}</div>
+  return `<div class="hist2"><div class="hdate">${ds}${r.absent?' <span class="legtag">غائب</span>':''}</div>
    <div class="hscores">${FIELDS.map(f=>`<span><b>${f[1]}</b>${r.s&&r.s[f[0]]!==null&&r.s[f[0]]!==undefined?r.s[f[0]]:'—'}</span>`).join('')}</div>
    <div class="htot">المجموع: ${r.total}/600</div></div>`;}).join('')||'<div class="hint">مفيش درجات محفوظة.</div>';
  setDsub('kid');
