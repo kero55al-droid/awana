@@ -52,6 +52,17 @@ main{padding:12px;max-width:560px;margin:0 auto}
 input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px solid #d5dbdf;border-radius:9px;background:#fff;color:var(--ink)}
 .tc-head{border-radius:10px;padding:8px 12px;color:#fff;font-weight:800;display:flex;justify-content:space-between;margin-bottom:10px}
 .dk{border:1.5px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:8px;background:#fcfdfd}
+.datebar{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #eceff1;border-radius:12px;padding:8px 10px;margin-bottom:10px}
+.datebar label{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.datebar input{flex:1;min-width:0;font-family:inherit;font-size:15px;font-weight:800;border:1px solid #dfe3e6;border-radius:9px;padding:8px;text-align:center;color:var(--ink)}
+.frow2{display:flex;align-items:center;gap:8px;padding:11px 4px;border-bottom:1px solid #f2f2f2;font-weight:800;width:100%;background:#fff;border:0;border-bottom:1px solid #f2f2f2;font-family:inherit;font-size:15px;color:var(--ink);text-align:right}
+.frow2 .fname2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow2 .fmeta{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+.hist2{border:1px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:9px;background:#fcfdfd}
+.hist2 .hdate{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px}
+.hist2 .hscores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;font-weight:800}
+.hist2 .hscores span b{display:block;font-size:10px;color:var(--muted);font-weight:800;margin-bottom:2px}
+.hist2 .htot{margin-top:8px;text-align:left;font-weight:900;font-size:15px}
 .gcard{background:#fff;border:1.5px solid #eceff1;border-radius:16px;padding:12px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .ghead{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px}
 .gfield{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -216,11 +227,30 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <section id="tab-disc" hidden>
    <div id="discList">
     <div class="hint" id="warn-disc"></div>
+    <div class="datebar"><label for="dDate">تاريخ الجمعة</label><input type="date" id="dDate"></div>
     <div class="totbar" id="dSummary"></div>
     <div class="attbar" id="dAttBar"></div>
     <div id="groups"></div>
     <button class="primary" id="addGroup">＋ أضف مجموعة</button>
+    <button class="ghostbtn" id="saveFollow">💾 حفظ متابعة التلمذة</button>
+    <button class="ghostbtn" id="openFollow">📈 متابعة التلمذة</button>
+    <div class="toast" id="folToast"></div>
     <div class="hint" style="text-align:center">كل مجموعة ليها اسم سفر من الكتاب المقدس واسم الخادم. كل طفل: تسميع من 300، الكتاب المقدس من 100، السلوك من 100، الحضور من 100.</div>
+   </div>
+   <div id="discFollow" hidden>
+    <button class="ghostbtn" id="folBack">→ رجوع للتلمذة</button>
+    <div class="card">
+      <h3 style="margin-top:0">متابعة التلمذة</h3>
+      <div class="hint">اضغط على أي طفل تشوف درجاته في كل الجمعة.</div>
+      <div id="folList"></div>
+    </div>
+   </div>
+   <div id="discKid" hidden>
+    <button class="ghostbtn" id="kidBack">→ رجوع للمتابعة</button>
+    <div class="card">
+      <h3 style="margin-top:0" id="kidTitle"></h3>
+      <div id="kidHist"></div>
+    </div>
    </div>
    <div id="discAdd" hidden>
     <button class="ghostbtn" id="addBack">→ رجوع للتلمذة</button>
@@ -385,7 +415,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,'home'));
 window.addEventListener('popstate',e=>{
  const st=e.state||{};
- if(st.k==='disc'){showDsub(st.dsub==='add'?'add':'list');return;}
+ if(st.k==='disc'){showDsub(['add','follow','kid'].includes(st.dsub)?st.dsub:'list');return;}
  if(st.modal){const hm=$('histModal');if(hm)hm.style.display='none';const am=$('aggModal');if(am)am.style.display='none';return;}
  const wasHome=(curTab==='home');
  if(!st.k||(st.k==='home'&&wasHome)){
@@ -487,6 +517,8 @@ function renderAttBar(){
 }
 function renderDisc(){
  renderAttBar();
+ const dd=$('dDate');
+ if(dd&&!dd.value)dd.value=todayStr();
  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
  $('groups').innerHTML=state.groups.map((g,gi)=>{
   const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
@@ -521,7 +553,11 @@ function renderDisc(){
  document.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=()=>{
   if(confirm('تحذف المجموعة كلها؟')){state.groups.splice(+b.dataset.gdel,1);save();renderDisc();}});
  document.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{
-  const [gi,ci]=b.dataset.kdel.split(':').map(Number);state.groups[gi].children.splice(ci,1);save();renderDisc();});
+  const [gi,ci]=b.dataset.kdel.split(':').map(Number);
+  const c=state.groups[gi]&&state.groups[gi].children[ci];
+  const nm=c?(c.name||('رقم '+c.num)):'';
+  if(!confirm('تحذف '+nm+' من المجموعة؟ الدرجات اللي محفوظة في متابعة التلمذة هتفضل موجودة.'))return;
+  state.groups[gi].children.splice(ci,1);save();renderDisc();});
  document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openAddKid(+b.dataset.kadd));
  document.querySelectorAll('[data-att]').forEach(b=>b.onclick=()=>{
   const [gi,ci,val]=b.dataset.att.split(':');
@@ -548,10 +584,72 @@ function renderDisc(){
     $('dkt-'+gi+'-'+ci).textContent=scoreOf(c)+'/600';}});});
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
+$('dDate').onchange=()=>{state.dDate=$('dDate').value;saveQuiet();};
+
+/* متابعة التلمذة (محلي على الجهاز) */
+let FOLLOW={};
+try{const _f=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');if(_f&&typeof _f==='object')FOLLOW=_f;}catch(e){FOLLOW={};}
+function saveFollowStore(){try{localStorage.setItem('awana-follow-v1',JSON.stringify(FOLLOW));}catch(e){}}
+function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function kidKey(c){return c.team+':'+c.num;}
+function saveFollowSession(){
+ const date=($('dDate')&&$('dDate').value)||todayStr();
+ let n=0;
+ state.groups.forEach(g=>g.children.forEach(c=>{
+  const sc={};FIELDS.forEach(f=>{const v=c.scores?c.scores[f[0]]:null;sc[f[0]]=(v===undefined?null:v);});
+  const rec={date:date,team:c.team,num:c.num,name:c.name||'',s:sc,total:scoreOf(c)};
+  const k=kidKey(c);const arr=FOLLOW[k]||[];
+  const i=arr.findIndex(x=>x&&x.date===date);
+  if(i>=0)arr[i]=rec;else arr.push(rec);
+  arr.sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:0));
+  FOLLOW[k]=arr;n++;
+ }));
+ saveFollowStore();
+ const t=$('folToast');
+ if(t)t.textContent=n?('اتحفظت درجات '+n+' طفل بتاريخ '+date+' ✓'):'مفيش أطفال لسه';
+}
+function followName(k,recs){
+ const parts=k.split(':');const team=parts[0],num=parts[1];
+ let name='';
+ state.groups.forEach(g=>g.children.forEach(c=>{if(c.team===team&&+c.num===+num)name=c.name||'';}));
+ if(!name&&recs&&recs.length)name=recs[0].name||'';
+ return {team:team,num:num,name:name};
+}
+function renderFollow(){
+ const el=$('folList');if(!el)return;
+ const keys=Object.keys(FOLLOW).filter(k=>(FOLLOW[k]||[]).length);
+ if(!keys.length){el.innerHTML='<div class="hint">لسه مفيش متابعة محفوظة. اختار التاريخ واضغط «حفظ متابعة التلمذة».</div>';return;}
+ el.innerHTML=keys.map(k=>{
+  const recs=FOLLOW[k].slice().sort((a,b)=>a.date<b.date?1:-1);
+  const info=followName(k,recs);
+  const last=recs[0];
+  return `<button class="frow2" data-fk="${k}">
+    <span class="dot" style="background:${TEAMS[info.team]?TEAMS[info.team].color:'#999'}"></span>
+    <span class="fname2">${esc(info.name||('رقم '+info.num))}</span>
+    <span class="fmeta">${recs.length} جمعة · ${last.total}/600</span>
+  </button>`;}).join('');
+ document.querySelectorAll('[data-fk]').forEach(b=>b.onclick=()=>openKidFollow(b.dataset.fk));
+}
+function openKidFollow(k){
+ const recs=(FOLLOW[k]||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
+ const info=followName(k,recs);
+ $('kidTitle').textContent=(info.name||('رقم '+info.num))+' — '+(TEAMS[info.team]?TEAMS[info.team].name:'');
+ $('kidHist').innerHTML=recs.map(r=>{
+  const d=new Date(r.date+'T00:00:00');
+  const ds=isNaN(d)?r.date:d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return `<div class="hist2"><div class="hdate">${ds}</div>
+   <div class="hscores">${FIELDS.map(f=>`<span><b>${f[1]}</b>${r.s&&r.s[f[0]]!==null&&r.s[f[0]]!==undefined?r.s[f[0]]:'—'}</span>`).join('')}</div>
+   <div class="htot">المجموع: ${r.total}/600</div></div>`;}).join('')||'<div class="hint">مفيش درجات محفوظة.</div>';
+ setDsub('kid');
+}
+$('saveFollow').onclick=()=>{saveFollowSession();};
+$('openFollow').onclick=()=>{renderFollow();setDsub('follow');};
+$('folBack').onclick=()=>{if(history.state&&history.state.dsub==='follow')history.back();else showDsub('list');};
+$('kidBack').onclick=()=>{renderFollow();if(history.state&&history.state.dsub==='kid')history.back();else showDsub('follow');};
 
 /* شاشة إضافة طفل */
 let moGroup=null,moTeam='red',dsub='list';
-function showDsub(v){dsub=v;$('discList').hidden=(v!=='list');$('discAdd').hidden=(v!=='add');window.scrollTo(0,0);}
+function showDsub(v){dsub=v;$('discList').hidden=(v!=='list');$('discAdd').hidden=(v!=='add');$('discFollow').hidden=(v!=='follow');$('discKid').hidden=(v!=='kid');window.scrollTo(0,0);}
 function setDsub(v){showDsub(v);try{history.pushState({k:'disc',dsub:v},'');}catch(e){}}
 function openAddKid(gi){
  moGroup=gi;moTeam='red';$('moNum').value='';$('moName').value='';
