@@ -51,7 +51,20 @@ main{padding:12px;max-width:560px;margin:0 auto}
 .kidrow .del{border:0;background:#ffebee;color:#c62828;border-radius:8px;width:36px;height:38px;font-weight:800}
 input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px solid #d5dbdf;border-radius:9px;background:#fff;color:var(--ink)}
 .tc-head{border-radius:10px;padding:8px 12px;color:#fff;font-weight:800;display:flex;justify-content:space-between;margin-bottom:10px}
-.dk{border:1.5px solid #eceff1;border-radius:12px;padding:9px;margin-bottom:8px}
+.dk{border:1.5px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:8px;background:#fcfdfd}
+.gcard{background:#fff;border:1.5px solid #eceff1;border-radius:16px;padding:12px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.ghead{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px}
+.gfield{display:flex;flex-direction:column;gap:4px;min-width:0}
+.glab{font-size:11px;font-weight:800;color:var(--muted)}
+.gfield input{width:100%;box-sizing:border-box;padding:9px 8px;font-size:14px}
+.gcard .gatt{margin:0 0 10px}
+.gempty{font-size:13px;color:var(--muted);font-weight:700;text-align:center;padding:12px 0}
+.addkid{width:100%;border:1.5px dashed #f07c1c;background:#fff8f1;color:#b45309;font-family:inherit;font-weight:900;font-size:15px;border-radius:12px;padding:12px;margin-top:6px}
+.addkid:active{transform:translateY(1px)}
+.glab2{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10px 0 6px}
+.fld{display:flex;flex-direction:column;margin-bottom:6px}
+.fld input{padding:12px 10px;font-size:16px}
+.toast{font-size:13px;font-weight:800;color:#2e7d32;text-align:center;min-height:16px;margin-top:8px}
 .dk-top{display:flex;align-items:center;gap:7px;margin-bottom:7px}
 .dot{width:14px;height:14px;border-radius:50%;display:inline-block}
 .dk-name{font-weight:700}
@@ -202,12 +215,27 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 
   <!-- التلمذة -->
   <section id="tab-disc" hidden>
+   <div id="discList">
     <div class="hint" id="warn-disc"></div>
     <div class="totbar" id="dSummary"></div>
     <div class="attbar" id="dAttBar"></div>
     <div id="groups"></div>
     <button class="primary" id="addGroup">＋ أضف مجموعة</button>
     <div class="hint" style="text-align:center">كل مجموعة ليها اسم سفر من الكتاب المقدس واسم الخادم. كل طفل: تسميع من 300، الكتاب المقدس من 100، السلوك من 100، الحضور من 100.</div>
+   </div>
+   <div id="discAdd" hidden>
+    <button class="ghostbtn" id="addBack">→ رجوع للتلمذة</button>
+    <div class="card">
+      <h3 style="margin-top:0">أضف طفل</h3>
+      <div class="hint" id="addGroupName"></div>
+      <div class="glab2">الفريق</div>
+      <div class="chips" id="moTeams"></div>
+      <div class="fld"><span class="glab2">رقم الطفل</span><input id="moNum" class="mn" type="number" min="1" inputmode="numeric" placeholder="الرقم"></div>
+      <div class="fld"><span class="glab2">الاسم (اختياري)</span><input id="moName" type="text" placeholder="الاسم"></div>
+      <button class="primary big" id="moAdd">أضف الطفل</button>
+      <div class="toast" id="addToast"></div>
+    </div>
+   </div>
   </section>
 
   <!-- المجلس -->
@@ -272,19 +300,6 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   </div>
 </div>
 
-<!-- إضافة طفل لمجموعة التلمذة -->
-<div class="modal" id="modal">
-  <div class="sheet">
-    <h3 style="margin-top:0">أضف طفل للمجموعة</h3>
-    <div class="chips" id="moTeams"></div>
-    <div class="mo-row">
-      <input id="moNum" class="mn" type="number" min="1" inputmode="numeric" placeholder="الرقم">
-      <input id="moName" type="text" placeholder="الاسم (اختياري)">
-    </div>
-    <button class="primary" id="moAdd">أضف</button>
-    <button class="ghostbtn" id="moClose">إغلاق</button>
-  </div>
-</div>
 <script>
 const TEAMS={
  red:{name:'الأحمر',color:'#e74c3c'},
@@ -349,6 +364,7 @@ function applyNav(k,sub){
  gsub=(curTab==='games')?(sub||'home'):'home';
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===curTab));
  ['home','games','disc','majlis','final','agg'].forEach(t=>$('tab-'+t).hidden=(t!==curTab));
+ if(curTab!=='disc')showDsub('list');
  applyRole();render();window.scrollTo(0,0);
 }
 function go(k,sub){
@@ -370,6 +386,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,'home'));
 window.addEventListener('popstate',e=>{
  const st=e.state||{};
+ if(st.k==='disc'){showDsub(st.dsub==='add'?'add':'list');return;}
  if(st.modal){const hm=$('histModal');if(hm)hm.style.display='none';const am=$('aggModal');if(am)am.style.display='none';return;}
  const wasHome=(curTab==='home');
  if(!st.k||(st.k==='home'&&wasHome)){
@@ -472,19 +489,19 @@ function renderAttBar(){
 function renderDisc(){
  renderAttBar();
  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
- $('groups').innerHTML=state.groups.map((g,gi)=>`
-  <div class="card">
-   <div class="gtop">
-    <input data-gbook="${gi}" value="${esc(g.book)}" placeholder="اسم السفر / الكتاب">
-    <input data-gserv="${gi}" value="${esc(g.servant)}" placeholder="اسم الخادم">
+ $('groups').innerHTML=state.groups.map((g,gi)=>{
+  const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
+  return `
+  <div class="gcard">
+   <div class="ghead">
+    <div class="gfield"><span class="glab">اسم السفر</span><input data-gbook="${gi}" value="${esc(g.book)}" placeholder="مثال: يوحنا"></div>
+    <div class="gfield"><span class="glab">اسم الخادم</span><input data-gserv="${gi}" value="${esc(g.servant)}" placeholder="اسم الخادم"></div>
     <button class="dk-del" data-gdel="${gi}" title="حذف المجموعة">🗑</button>
    </div>
-   ${(()=>{const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
-     return `<div class="gatt"><span class="sm">حاضر ${a.in}</span><span class="sm">غائب ${a.out}</span><span class="sm">لم يُسجَّل ${a.none}</span></div>`;})()}
-   ${g.children.map((c,ci)=>`
-    <div class="dk">
+   <div class="gatt"><span class="sm">${g.children.length} طفل</span><span class="sm">حاضر ${a.in}</span><span class="sm">غائب ${a.out}</span><span class="sm">لم يُسجَّل ${a.none}</span></div>
+   ${g.children.length?g.children.map((c,ci)=>`
+    <div class="dk" style="border-right:5px solid ${TEAMS[c.team].color}">
      <div class="dk-top">
-      <span class="dot" style="background:${TEAMS[c.team].color}"></span>
       <input class="num2" type="number" min="1" inputmode="numeric" value="${c.num}" data-knum="${gi}:${ci}">
       <input class="nm2" type="text" value="${esc(c.name)}" placeholder="الاسم (اختياري)" data-knm="${gi}:${ci}">
       <span class="dk-total" id="dkt-${gi}-${ci}">${scoreOf(c)}/600</span>
@@ -497,16 +514,16 @@ function renderDisc(){
       <button class="${c.att==='in'?'on in':''}" data-att="${gi}:${ci}:in">حاضر</button>
       <button class="${c.att==='out'?'on out':''}" data-att="${gi}:${ci}:out">غائب</button>
      </div>
-    </div>`).join('')}
-   <button class="ghostbtn" data-kadd="${gi}">＋ أضف طفل</button>
-  </div>`).join('');
+    </div>`).join(''):'<div class="gempty">لسه مفيش أطفال في المجموعة دي</div>'}
+   <button class="addkid" data-kadd="${gi}">＋ أضف طفل للمجموعة</button>
+  </div>`;}).join('');
  document.querySelectorAll('[data-gbook]').forEach(i=>i.onchange=()=>{state.groups[+i.dataset.gbook].book=i.value.trim();save();});
  document.querySelectorAll('[data-gserv]').forEach(i=>i.onchange=()=>{state.groups[+i.dataset.gserv].servant=i.value.trim();save();});
  document.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=()=>{
   if(confirm('تحذف المجموعة كلها؟')){state.groups.splice(+b.dataset.gdel,1);save();renderDisc();}});
  document.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{
   const [gi,ci]=b.dataset.kdel.split(':').map(Number);state.groups[gi].children.splice(ci,1);save();renderDisc();});
- document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openModal(+b.dataset.kadd));
+ document.querySelectorAll('[data-kadd]').forEach(b=>b.onclick=()=>openAddKid(+b.dataset.kadd));
  document.querySelectorAll('[data-att]').forEach(b=>b.onclick=()=>{
   const [gi,ci,val]=b.dataset.att.split(':');
   const c=state.groups[+gi].children[+ci];
@@ -533,9 +550,18 @@ function renderDisc(){
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
 
-/* نافذة إضافة طفل */
-let moGroup=null,moTeam='red';
-function openModal(gi){moGroup=gi;moTeam='red';$('moNum').value='';$('moName').value='';$('modal').style.display='flex';renderModal();}
+/* شاشة إضافة طفل */
+let moGroup=null,moTeam='red',dsub='list';
+function showDsub(v){dsub=v;$('discList').hidden=(v!=='list');$('discAdd').hidden=(v!=='add');window.scrollTo(0,0);}
+function setDsub(v){showDsub(v);try{history.pushState({k:'disc',dsub:v},'');}catch(e){}}
+function openAddKid(gi){
+ moGroup=gi;moTeam='red';$('moNum').value='';$('moName').value='';
+ const g=state.groups[gi]||{};
+ $('addGroupName').textContent='المجموعة: '+(g.book||'بدون اسم')+(g.servant?' — الخادم '+g.servant:'');
+ $('addToast').textContent='';
+ renderModal();setDsub('add');
+ try{$('moNum').focus();}catch(e){}
+}
 function renderModal(){
  $('moTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${moTeam===t?'':'ghosty'}" data-mo="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}</button>`).join('');
  document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{moTeam=b.dataset.mo;renderModal();});
@@ -545,8 +571,12 @@ $('moAdd').onclick=()=>{
  if(!num||num<1){alert('اكتب رقم الطفل الأول');return;}
  if(kidTaken(moTeam,num,-1,-1)){alert('الطفل ده (نفس الفريق ونفس الرقم) موجود قبل كده في مجموعة');return;}
  state.groups[moGroup].children.push({team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
- save();$('modal').style.display='none';renderDisc();};
-$('moClose').onclick=()=>$('modal').style.display='none';
+ save();$('moNum').value='';$('moName').value='';
+ $('addToast').textContent='تمت إضافة رقم '+num+' ✓';
+ renderDisc();
+ try{$('moNum').focus();}catch(e){}
+};
+$('addBack').onclick=()=>{if(history.state&&history.state.dsub==='add')history.back();else showDsub('list');};
 
 /* ---------- المجلس ---------- */
 function renderMajlis(){
@@ -897,4 +927,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+    </html>
