@@ -162,6 +162,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
         <button class="torn" data-go="disc">التلمذة</button>
         <button class="torn" data-go="majlis">المجلس</button>
         <button class="torn" data-go="final">درجات</button>
+        <button class="torn small" data-go="agg">تجميع الدرجات</button>
       </div>
     </div>
   </section>
@@ -231,6 +232,11 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     <button class="primary big" id="btnWinner">🎉 إعلان الفائز</button>
     <button class="ghostbtn" id="btnNewFriday">🔁 جمعة جديدة (تصفير النقاط مع الاحتفاظ بالقوائم)</button>
   </section>
+
+  <!-- تجميع الدرجات (يدوي - من غير نت) -->
+  <section id="tab-agg" hidden>
+    <div class="card" id="aggWrap"></div>
+  </section>
 </main>
 
 <nav id="tabs">
@@ -239,15 +245,11 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
   <button data-tab="disc">📖 التلمذة</button>
   <button data-tab="majlis">🎤 المجلس</button>
   <button data-tab="final">🏆 النتيجة</button>
+  <button data-tab="agg">📊 تجميع</button>
 </nav>
 
 <!-- إعلان الفائز -->
 <div id="ov"><canvas id="ovCv"></canvas><div id="ovIn"></div></div>
-
-<!-- تجميع الدرجات -->
-<div class="modal" id="aggModal">
-  <div class="sheet" id="aggSheet"></div>
-</div>
 
 <!-- تفاصيل جمعة قديمة -->
 <div class="modal" id="histModal">
@@ -263,6 +265,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <button data-role="games">🎯 ألعاب</button>
       <button data-role="disc">📖 تلمذة</button>
       <button data-role="majlis">🎤 مجلس</button>
+      <button data-role="agg">📊 تجميع الدرجات</button>
     </div>
     <button class="primary" id="roleDone">تمام</button>
   </div>
@@ -305,8 +308,8 @@ function load(){
   else if(m&&typeof m==='object'){TKEYS.forEach(t=>{d.majlis[t]=Array.isArray(m[t])?m[t].map(v=>+v||0):[];});}
   d.drawn=Array.isArray(s.drawn)?s.drawn:[];
   d.maxNum=(typeof s.maxNum==='number'&&s.maxNum>0)?s.maxNum:null;
-  d.role=['games','disc','majlis','view'].includes(s.role)?s.role:'view';
-  const okr=['games','disc','majlis'];
+  d.role=['games','disc','majlis','agg','view'].includes(s.role)?s.role:'view';
+  const okr=['games','disc','majlis','agg'];
   d.roles=Array.isArray(s.roles)?s.roles.filter(r=>okr.includes(r))
     :(okr.includes(s.role)?[s.role]:[]);
   d.rolePicked=!!s.rolePicked;
@@ -344,7 +347,7 @@ function applyNav(k,sub){
  curTab=allowedTab(k)?k:'home';
  gsub=(curTab==='games')?(sub||'home'):'home';
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===curTab));
- ['home','games','disc','majlis','final'].forEach(t=>$('tab-'+t).hidden=(t!==curTab));
+ ['home','games','disc','majlis','final','agg'].forEach(t=>$('tab-'+t).hidden=(t!==curTab));
  applyRole();render();window.scrollTo(0,0);
 }
 function go(k,sub){
@@ -630,7 +633,7 @@ function mNum(v){const n=parseInt(String(v==null?'':v).replace(/[^0-9-]/g,''));r
 function manualMs(){const o={games:{},disc:{},majlis:{}};['games','disc','majlis'].forEach(st=>TKEYS.forEach(t=>{o[st][t]=mNum(MANUAL[st][t]);}));return o;}
 function manualTotals(){const ms=manualMs();const r={};TKEYS.forEach(t=>{r[t]=ms.games[t]+ms.disc[t]+ms.majlis[t];});return r;}
 function renderAgg(){
- $('aggSheet').innerHTML=`<h3 style="margin-top:0">تجميع يدوي (من غير نت)</h3>
+ $('aggWrap').innerHTML=`<h3 style="margin-top:0">تجميع يدوي (من غير نت)</h3>
   <div class="aggnote">اكتب درجة كل فريق من الأجهزة اللي مع القادة. الأرقام دي على الجهاز ده بس ومش بتتزامن مع باقي الأجهزة.</div>
   <div class="agghead"><span>ألعاب</span><span>تلمذة</span><span>مجلس</span></div>
   ${TKEYS.map(t=>`<div class="aggteam" style="border-right:6px solid ${TEAMS[t].color}">
@@ -641,17 +644,15 @@ function renderAgg(){
   <div class="aggbts">
     <button class="ghostbtn" id="aggFill">⬇️ املأ من الأجهزة</button>
     <button class="ghostbtn" id="aggWin">🏆 إعلان الفائز</button>
-    <button class="ghostbtn" id="aggClose">إغلاق</button>
   </div>
   <div id="aggWinner"></div>`;
  updateAggCalc();
- $('aggSheet').querySelectorAll('.aggin').forEach(inp=>{
+ $('aggWrap').querySelectorAll('.aggin').forEach(inp=>{
    inp.addEventListener('input',()=>{MANUAL[inp.dataset.st][inp.dataset.t]=inp.value;saveManual();updateAggCalc();});
  });
  $('aggFill').onclick=()=>{const cur=mergedStages();['games','disc','majlis'].forEach(st=>TKEYS.forEach(t=>{MANUAL[st][t]=cur[st][t];}));saveManual();renderAgg();};
  $('aggWin').onclick=()=>{const tot=manualTotals();const rk=[...TKEYS].sort((a,b)=>tot[b]-tot[a]);const w=rk[0];
    $('aggWinner').innerHTML=`<div class="winbox" style="border-color:${TEAMS[w].color}">🏆 الفائز: ${TEAMS[w].name}<br>${tot[w]} نقطة</div>`;};
- $('aggClose').onclick=()=>{$('aggModal').style.display='none';};
 }
 function updateAggCalc(){
  const tot=manualTotals();
@@ -673,11 +674,7 @@ function renderFinal(){
  renderSyncLine();
  renderHistory();
 }
-$('btnAgg').onclick=()=>{
- renderAgg();
- $('aggModal').style.display='flex';
- try{history.pushState({k:curTab,gsub:gsub,modal:1},'');}catch(e){}
-};
+$('btnAgg').onclick=()=>{go('agg','home');};
 $('btnWinner').onclick=()=>{
  const ms=mergedStages();
  const ranked=[...TKEYS].sort((a,b)=>grandOf(ms,b)-grandOf(ms,a));
@@ -730,7 +727,7 @@ const SYNC={url:'https://rxfkgcpqlvkmrhqhnrov.supabase.co/rest/v1/rpc/',
  key:'sb_publishable_biVNnsMD9JiOvmnYWK7m7Q_cLlOCXiL',
  chan:'d8ed20ef5988806b605cead1bf19fe76e7f2ba48546f587c'};
 let syncBusy=false,dirty=false,syncErr='',pushTimer=null,lastOk=0,pollMs=8000,pollTimer=null;
-const isStageRole=()=>state.roles.length>0;
+const isStageRole=()=>state.roles.some(r=>['games','disc','majlis'].includes(r));
 const STAGE_NAME={games:'الألعاب',disc:'التلمذة',majlis:'المجلس'};
 function newId(){
  const a=new Uint8Array(16);crypto.getRandomValues(a);
@@ -808,7 +805,8 @@ async function pull(){
   state.syncAt=Date.now();lastOk=Date.now();syncErr='';saveQuiet();
   pollMs=8000;
   flushArchive();
-  if(curTab==='final')renderFinal();else if(curTab==='majlis')renderMajlis();else if(curTab==='games')renderGames();
+  if(curTab==='agg')renderAgg();
+ if(curTab==='final')renderFinal();else if(curTab==='majlis')renderMajlis();else if(curTab==='games')renderGames();
   renderSyncLine();
  }catch(e){syncErr=e.message||'net';pollMs=Math.min(pollMs*2,60000);}
  syncBusy=false;updateChip();
@@ -819,7 +817,7 @@ async function push(){
  try{
   const loc=localStages();
   const doc={};
-  state.roles.forEach(st=>{doc[st]={red:loc[st].red,green:loc[st].green,blue:loc[st].blue,yellow:loc[st].yellow,at:Date.now()};});
+  state.roles.filter(st=>['games','disc','majlis'].includes(st)).forEach(st=>{doc[st]={red:loc[st].red,green:loc[st].green,blue:loc[st].blue,yellow:loc[st].yellow,at:Date.now()};});
   const r=await rpc('awana_dev_put',{p_key:SYNC.chan,p_dev:myDev(),p_epoch:state.epoch||'',p_doc:doc});
   if(!r||r.ok!==true)throw new Error(r&&r.err?r.err:'put');
   lastOk=Date.now();syncErr='';saveQuiet();
