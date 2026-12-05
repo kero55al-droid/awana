@@ -57,6 +57,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .datebar input{flex:1;min-width:0;font-family:inherit;font-size:15px;font-weight:800;border:1px solid #dfe3e6;border-radius:9px;padding:8px;text-align:center;color:var(--ink)}
 .frow2{display:flex;align-items:center;gap:8px;padding:11px 4px;border-bottom:1px solid #f2f2f2;font-weight:800;width:100%;background:#fff;border:0;border-bottom:1px solid #f2f2f2;font-family:inherit;font-size:15px;color:var(--ink);text-align:right}
 .frow2 .fname2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legtag{font-size:11px;font-weight:800;color:#a16207;background:#fff8e1;border:1px solid #ffe0a3;border-radius:6px;padding:1px 5px}
 .frow2 .fmeta{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
 .hist2{border:1px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:9px;background:#fcfdfd}
 .hist2 .hdate{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px}
@@ -342,12 +343,14 @@ const DEF=()=>({games:{red:[],green:[],blue:[],yellow:[]},drawn:[],maxNum:null,
  deduct:{red:false,green:false,blue:false,yellow:false},groups:[],majlis:{red:[],green:[],blue:[],yellow:[]},
  roles:[],rolePicked:false,epoch:null,dev:null,shared:null,syncAt:0,pendingArch:[]});
 let state=load();
+try{saveQuiet();}catch(e){}
 function load(){
  try{const s=JSON.parse(localStorage.getItem('awana-v1'));if(!s)return DEF();
   const d=DEF();Object.assign(d,s);
   TKEYS.forEach(t=>{d.games[t]=Array.isArray(s.games&&s.games[t])?s.games[t]:[];
    d.deduct[t]=!!(s.deduct&&s.deduct[t]);});
   d.groups=Array.isArray(s.groups)?s.groups:[];
+  d.groups.forEach(g=>{(g.children||[]).forEach(c=>{if(!c.id)c.id='k'+newId().slice(0,12);});});
   const m=s.majlis;
   if(Array.isArray(m)){d.majlis={red:[],green:[],blue:[],yellow:[]};m.forEach(x=>{if(x&&TKEYS.includes(x.team))d.majlis[x.team].push(+x.pts||0);});}
   else if(m&&typeof m==='object'){TKEYS.forEach(t=>{d.majlis[t]=Array.isArray(m[t])?m[t].map(v=>+v||0):[];});}
@@ -591,7 +594,9 @@ let FOLLOW={};
 try{const _f=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');if(_f&&typeof _f==='object')FOLLOW=_f;}catch(e){FOLLOW={};}
 function saveFollowStore(){try{localStorage.setItem('awana-follow-v1',JSON.stringify(FOLLOW));}catch(e){}}
 function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function kidKey(c){return c.team+':'+c.num;}
+function kidKey(c){return c.id||('k'+newId().slice(0,12));}
+function allKids(){const a=[];state.groups.forEach(g=>(g.children||[]).forEach(c=>a.push(c)));return a;}
+function isLegacyKey(k){return /^(red|green|blue|yellow):\d+$/.test(k);}
 function saveFollowSession(){
  const date=($('dDate')&&$('dDate').value)||todayStr();
  let n=0;
@@ -609,11 +614,10 @@ function saveFollowSession(){
  if(t)t.textContent=n?('اتحفظت درجات '+n+' طفل بتاريخ '+date+' ✓'):'مفيش أطفال لسه';
 }
 function followName(k,recs){
- const parts=k.split(':');const team=parts[0],num=parts[1];
- let name='';
- state.groups.forEach(g=>g.children.forEach(c=>{if(c.team===team&&+c.num===+num)name=c.name||'';}));
- if(!name&&recs&&recs.length)name=recs[0].name||'';
- return {team:team,num:num,name:name};
+ const kid=allKids().find(c=>c.id===k);
+ if(kid)return {team:kid.team,num:kid.num,name:kid.name||'',legacy:false};
+ const last=(recs&&recs.length)?recs[0]:{};
+ return {team:last.team||'red',num:last.num,name:last.name||'',legacy:isLegacyKey(k)};
 }
 function renderFollow(){
  const el=$('folList');if(!el)return;
@@ -625,7 +629,7 @@ function renderFollow(){
   const last=recs[0];
   return `<button class="frow2" data-fk="${k}">
     <span class="dot" style="background:${TEAMS[info.team]?TEAMS[info.team].color:'#999'}"></span>
-    <span class="fname2">${esc(info.name||('رقم '+info.num))}</span>
+    <span class="fname2">${esc(info.name||('رقم '+info.num))}${info.legacy?' <span class="legtag">(سجل قديم)</span>':''}</span>
     <span class="fmeta">${recs.length} جمعة · ${last.total}/600</span>
   </button>`;}).join('');
  document.querySelectorAll('[data-fk]').forEach(b=>b.onclick=()=>openKidFollow(b.dataset.fk));
@@ -633,7 +637,7 @@ function renderFollow(){
 function openKidFollow(k){
  const recs=(FOLLOW[k]||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
  const info=followName(k,recs);
- $('kidTitle').textContent=(info.name||('رقم '+info.num))+' — '+(TEAMS[info.team]?TEAMS[info.team].name:'');
+ $('kidTitle').textContent=(info.name||('رقم '+info.num))+(info.legacy?' (سجل قديم)':'')+' — '+(TEAMS[info.team]?TEAMS[info.team].name:'');
  $('kidHist').innerHTML=recs.map(r=>{
   const d=new Date(r.date+'T00:00:00');
   const ds=isNaN(d)?r.date:d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -667,7 +671,7 @@ $('moAdd').onclick=()=>{
  const num=parseInt($('moNum').value);
  if(!num||num<1){alert('اكتب رقم الطفل الأول');return;}
  if(kidTaken(moTeam,num,-1,-1)){alert('الطفل ده (نفس الفريق ونفس الرقم) موجود قبل كده في مجموعة');return;}
- state.groups[moGroup].children.push({team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
+ state.groups[moGroup].children.push({id:'k'+newId().slice(0,12),team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
  save();$('moNum').value='';$('moName').value='';
  $('addToast').textContent='تمت إضافة رقم '+num+' ✓';
  renderDisc();
