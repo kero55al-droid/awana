@@ -730,8 +730,12 @@ function saveFollowSession(){
   let withData=0;
   state.groups.forEach(g=>(g.children||[]).forEach(c=>{
    const absent=(c.att==='out');
+   if(absent||FIELDS.some(f=>c.scores&&c.scores[f[0]]!==null&&c.scores[f[0]]!==undefined))withData++;
+  }));
+  if(!withData){folMsg('مفيش درجات متسجلة — مفيش حاجة اتحفظت. سجّل درجات أو حدّد حضور الأول',1);return;}
+  state.groups.forEach(g=>(g.children||[]).forEach(c=>{
+   const absent=(c.att==='out');
    const sc={};FIELDS.forEach(f=>{const v=absent?0:(c.scores?c.scores[f[0]]:null);sc[f[0]]=(v===undefined?null:v);});
-   if(absent||FIELDS.some(f=>sc[f[0]]!==null&&sc[f[0]]!==undefined))withData++;
    const rec={date:date,team:c.team,num:c.num,name:c.name||'',s:sc,total:(absent?0:scoreOf(c)),absent:absent};
    const k=kidKey(c);const arr=followArr(k);
    const i=arr.findIndex(x=>x&&x.date===date);
@@ -744,7 +748,6 @@ function saveFollowSession(){
   let back=null;try{back=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');}catch(e){back=null;}
   const saved=back?Object.keys(back).filter(k=>Array.isArray(back[k])&&back[k].some(r=>r&&r.date===date)).length:0;
   if(!saved){folMsg('الحفظ مأكدش — البيانات مش موجودة بعد الحفظ. جرب تضغط تاني',1);return;}
-  if(!withData){folMsg('اتحفظ تاريخ '+date+' بس مفيش درجات متسجلة فيه',0);return;}
   /* الحفظ اتأكد: نصفّر درجات الجمعة الحالية، القوائم والأسماء تفضل زي ما هي */
   state.groups.forEach(g=>(g.children||[]).forEach(c=>{
    c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null};
