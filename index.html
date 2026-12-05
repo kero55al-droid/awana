@@ -645,13 +645,7 @@ function renderDisc(){
   const c=state.groups[gi].children[ci];
   if(!c||c.att==='out')return;
   FIELDS.forEach(f=>{c.scores[f[0]]=f[2];});
-  save();
-  document.querySelectorAll('[data-score="'+gi+':'+ci+'"]').forEach(i=>{
-   const f=i.dataset.score.split(':')[2];
-   const cap=FIELDS.find(x=>x[0]===f)[2];
-   i.value=cap;});
-  $('dkt-'+gi+'-'+ci).textContent=effScore(c)+'/600';
-  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');});
+  save();renderDisc();});
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
   if(!v||v<1||kidTaken(c.team,v,gi,ci)){alert('الرقم ده موجود قبل كده أو مش صحيح');i.value=c.num;return;}
