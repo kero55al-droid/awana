@@ -60,6 +60,8 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
 .frow2 .fname2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legtag{font-size:11px;font-weight:800;color:#a16207;background:#fff8e1;border:1px solid #ffe0a3;border-radius:6px;padding:1px 5px}
 .frow2 .fmeta{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+.fgrouphead{margin:12px 0 4px;padding:8px 10px;border-radius:10px;background:#eef3f6;color:#37474f;font-weight:800;font-size:14px;text-align:right}
+#folList .fgrouphead:first-child{margin-top:0}
 .hist2{border:1px solid #eceff1;border-radius:12px;padding:10px;margin-bottom:9px;background:#fcfdfd}
 .hist2 .hdate{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px}
 .hist2 .hscores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;font-weight:800}
@@ -918,7 +920,11 @@ function renderFollow(){
  const keys=Object.keys(FOLLOW).filter(k=>(FOLLOW[k]||[]).length);
  if(!keys.length){el.innerHTML='<div class="hint">لسه مفيش متابعة محفوظة. اختار التاريخ واضغط «حفظ متابعة التلمذة».</div>';}
  else{
- el.innerHTML=keys.map(k=>{
+ const ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'];
+ const where={};state.groups.forEach((g,gi)=>(g.children||[]).forEach(c=>{where[c.id]=gi;}));
+ const buckets=state.groups.map(()=>[]);const orphans=[];
+ keys.forEach(k=>{const gi=where[k];if(gi===undefined)orphans.push(k);else buckets[gi].push(k);});
+ const rowHtml=k=>{
   const recs=FOLLOW[k].slice().sort((a,b)=>a.date<b.date?1:-1);
   const info=followName(k,recs);
   const last=recs[0];
@@ -926,7 +932,16 @@ function renderFollow(){
     <span class="dot" style="background:${TEAMS[info.team]?TEAMS[info.team].color:'#999'}"></span>
     <span class="fname2">${esc(info.name||('رقم '+info.num))}${info.legacy?' <span class="legtag">(سجل قديم)</span>':''}</span>
     <span class="fmeta">${recs.length} جمعة · ${last.total}/600</span>
-  </button>`;}).join('');
+  </button>`;};
+ let html='';
+ buckets.forEach((ks,gi)=>{
+  if(!ks.length)return;
+  const g=state.groups[gi];
+  html+=`<div class="fgrouphead">المجموعة ${ORD[gi]||(gi+1)}: ${esc(g.book||'بدون اسم')} — الخادم ${esc(g.servant||'—')}</div>`;
+  html+=ks.map(rowHtml).join('');
+ });
+ if(orphans.length)html+=`<div class="fgrouphead">أطفال مش في مجموعات</div>`+orphans.map(rowHtml).join('');
+ el.innerHTML=html;
  document.querySelectorAll('[data-fk]').forEach(b=>b.onclick=()=>openKidFollow(b.dataset.fk));
  }
  renderFollowDel();
