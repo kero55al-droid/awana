@@ -722,6 +722,7 @@ function validDate(s){
 }
 function saveFollowSession(){
  pressSaveBtn();
+ let snap=null;
  try{
   const date=(($('dDate')&&$('dDate').value)||'')||todayStr();
   if(!validDate(date)){folMsg('التاريخ مش مظبوط ('+date+') — اختار تاريخ الجمعة من جديد',1);return;}
@@ -733,6 +734,8 @@ function saveFollowSession(){
    if(absent||FIELDS.some(f=>c.scores&&c.scores[f[0]]!==null&&c.scores[f[0]]!==undefined))withData++;
   }));
   if(!withData){folMsg('مفيش درجات متسجلة — مفيش حاجة اتحفظت. سجّل درجات أو حدّد حضور الأول',1);return;}
+  snap=JSON.stringify(FOLLOW);
+  const fail=(m)=>{try{if(snap)FOLLOW=JSON.parse(snap);}catch(e){}folMsg(m,1);};
   state.groups.forEach(g=>(g.children||[]).forEach(c=>{
    const absent=(c.att==='out');
    const sc={};FIELDS.forEach(f=>{const v=absent?0:(c.scores?c.scores[f[0]]:null);sc[f[0]]=(v===undefined?null:v);});
@@ -744,10 +747,10 @@ function saveFollowSession(){
   }));
   let err='';
   try{localStorage.setItem('awana-follow-v1',JSON.stringify(FOLLOW));}catch(e){err=(e&&e.name)||'error';}
-  if(err){folMsg('المتصفح رفض يحفظ البيانات ('+err+') — اقفل التطبيقات التانية أو افتح التطبيق تاني وجرب',1);return;}
+  if(err){fail('المتصفح رفض يحفظ البيانات ('+err+') — اقفل التطبيقات التانية أو افتح التطبيق تاني وجرب');return;}
   let back=null;try{back=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');}catch(e){back=null;}
   const saved=back?Object.keys(back).filter(k=>Array.isArray(back[k])&&back[k].some(r=>r&&r.date===date)).length:0;
-  if(!saved){folMsg('الحفظ مأكدش — البيانات مش موجودة بعد الحفظ. جرب تضغط تاني',1);return;}
+  if(!saved){fail('الحفظ مأكدش — البيانات مش موجودة بعد الحفظ. جرب تضغط تاني');return;}
   /* الحفظ اتأكد: نصفّر درجات الجمعة الحالية، القوائم والأسماء تفضل زي ما هي */
   state.groups.forEach(g=>(g.children||[]).forEach(c=>{
    c.scores={tasmi3:null,kitab:null,solouk:null,hodour:null};
@@ -756,6 +759,7 @@ function saveFollowSession(){
   save();renderDisc();
   folMsg('اتحفظت درجات '+withData+' طفل بتاريخ '+date+' ✓',0);
  }catch(e){
+  try{if(snap)FOLLOW=JSON.parse(snap);}catch(err2){}
   folMsg('حصل خطأ والحفظ مكملش: '+((e&&e.message)||'خطأ غير معروف'),1);
  }
 }
