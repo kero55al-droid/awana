@@ -292,7 +292,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
       <div class="hint" id="addGroupName"></div>
       <div class="glab2">الفريق</div>
       <div class="chips" id="moTeams"></div>
-      <div class="fld"><span class="glab2">رقم الطفل</span><input id="moNum" class="mn" type="number" min="1" inputmode="numeric" placeholder="الرقم"></div>
+      <div class="hint" id="addNumHint"></div>
       <div class="fld"><span class="glab2">الاسم (اختياري)</span><input id="moName" type="text" placeholder="الاسم"></div>
       <button class="primary big" id="moAdd">أضف الطفل</button>
       <div class="toast" id="addToast"></div>
@@ -648,6 +648,26 @@ function kidNumAnywhere(team,num){
  }
  return null;
 }
+function nextNum(team){
+ let mx=0;
+ state.groups.forEach(g=>g.children.forEach(c=>{if(c.team===team)mx=Math.max(mx,+c.num||0);}));
+ return mx+1;
+}
+function kidNumOther(team,num,skipG,skipC){
+ for(let gi=0;gi<state.groups.length;gi++){
+  const g=state.groups[gi];
+  for(let ci=0;ci<g.children.length;ci++){
+   if(gi===skipG&&ci===skipC)continue;
+   const c=g.children[ci];
+   if(c.team===team&&+c.num===+num)return {gi:gi,g:g,c:c};
+  }
+ }
+ return null;
+}
+function renderAddNum(){
+ const e=document.getElementById('addNumHint');
+ if(e)e.textContent='رقم الطفل: '+nextNum(moTeam)+' (بيتحدد تلقائي)';
+}
 function kidByName(team,name,skipG,skipC){
  const nm=normName(name);if(!nm)return null;
  for(let gi=0;gi<state.groups.length;gi++){
@@ -742,8 +762,8 @@ function renderDisc(){
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
   if(!v||v<1){alert('الرقم مش صحيح');i.value=c.num;return;}
-  const dup=kidNumIn(c.team,v,gi,ci);
-  if(dup){alert('الرقم '+v+' مستخدم في نفس المجموعة للطفل «'+(dup.c.name||'بدون اسم')+'» — اختار رقم تاني.');i.value=c.num;return;}
+  const dup=kidNumOther(c.team,v,gi,ci);
+  if(dup){alert('الرقم '+v+' مستخدم للطفل «'+(dup.c.name||'بدون اسم')+'» في مجموعة '+groupLabel(dup.g)+' — اختار رقم تاني.');i.value=c.num;return;}
   c.num=v;save();});
  document.querySelectorAll('[data-knm]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knm.split(':').map(Number);state.groups[gi].children[ci].name=i.value.trim();save();});
@@ -970,31 +990,27 @@ let moGroup=null,moTeam='red',dsub='list';
 function showDsub(v){dsub=v;$('discList').hidden=(v!=='list');$('discAdd').hidden=(v!=='add');$('discFollow').hidden=(v!=='follow');$('discKid').hidden=(v!=='kid');window.scrollTo(0,0);}
 function setDsub(v){showDsub(v);try{history.pushState({k:'disc',dsub:v},'');}catch(e){}}
 function openAddKid(gi){
- moGroup=gi;moTeam='red';$('moNum').value='';$('moName').value='';
+ moGroup=gi;moTeam='red';$('moName').value='';
  const g=state.groups[gi]||{};
  $('addGroupName').textContent='المجموعة: '+(g.book||'بدون اسم')+(g.servant?' — الخادم '+g.servant:'');
  $('addToast').textContent='';
- renderModal();setDsub('add');
- try{$('moNum').focus();}catch(e){}
+ renderModal();renderAddNum();setDsub('add');
+ try{$('moName').focus();}catch(e){}
 }
 function renderModal(){
  $('moTeams').innerHTML=TKEYS.map(t=>`<button class="chip ${moTeam===t?'':'ghosty'}" data-mo="${t}" style="background:${TEAMS[t].color}">${TEAMS[t].name}</button>`).join('');
- document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{moTeam=b.dataset.mo;renderModal();});
+ document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{moTeam=b.dataset.mo;renderModal();renderAddNum();});
 }
 $('moAdd').onclick=()=>{
- const num=parseInt($('moNum').value);
- if(!num||num<1){alert('اكتب رقم الطفل الأول');return;}
  const nm=$('moName').value.trim();
  const byName=kidByName(moTeam,nm,-1,-1);
  if(byName){alert('الطفل «'+nm+'» موجود قبل كده في مجموعة '+groupLabel(byName.g)+' — الفريق '+TEAMS[moTeam].name+'، رقم '+byName.c.num);return;}
- const sameGroup=kidNumIn(moTeam,num,moGroup,-1);
- if(sameGroup){alert('الرقم '+num+' مستخدم في نفس المجموعة للطفل «'+(sameGroup.c.name||'بدون اسم')+'» — اختار رقم تاني.');return;}
- const elsewhere=kidNumAnywhere(moTeam,num);
+ const num=nextNum(moTeam);
  state.groups[moGroup].children.push({id:'k'+newId().slice(0,12),team:moTeam,num:num,name:nm,scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
- save();$('moNum').value='';$('moName').value='';
- $('addToast').textContent='تمت إضافة رقم '+num+' ✓'+(elsewhere?' — الرقم ده مستخدم كمان في مجموعة '+groupLabel(elsewhere.g):'');
- renderDisc();
- try{$('moNum').focus();}catch(e){}
+ save();$('moName').value='';
+ $('addToast').textContent='تمت إضافة '+(nm?'«'+nm+'» ':'')+'برقم '+num+' ✓';
+ renderDisc();renderAddNum();
+ try{$('moName').focus();}catch(e){}
 };
 $('addBack').onclick=()=>{if(history.state&&history.state.dsub==='add')history.back();else showDsub('list');};
 
@@ -1397,4 +1413,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+       </html>
