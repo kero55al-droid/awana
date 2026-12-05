@@ -777,7 +777,11 @@ function renderDisc(){
   i.addEventListener('input',()=>{
    const [gi,ci,f]=i.dataset.score.split(':');const c=state.groups[+gi].children[+ci];
    const cap=FIELDS.find(x=>x[0]===f)[2];
-   let v=i.value===''?null:Math.max(0,Math.min(cap,parseInt(i.value)||0));
+   const raw=String(i.value).trim();
+   let v=null;
+   if(raw!==''){const n=parseInt(raw,10);v=isNaN(n)?0:Math.max(0,Math.min(cap,n));}
+   if(v===null&&raw!=='')i.value='';
+   else if(v!==null&&raw!==String(v))i.value=String(v);
    c.scores[f]=v;save();
    $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');
    $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discForDate(t,chosenFri())}</span>`).join('');});
@@ -1475,4 +1479,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+                                                                                                                                              </html>
