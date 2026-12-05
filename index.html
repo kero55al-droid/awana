@@ -252,6 +252,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
    <div id="discList">
     <div class="hint" id="warn-disc"></div>
     <div class="datebar"><label for="dDate">تاريخ الجمعة</label><input type="date" id="dDate"></div>
+    <div class="hint" id="dDateMsg" style="margin-top:-4px"></div>
     <div class="totbar" id="dSummary"></div>
     <div class="attbar" id="dAttBar"></div>
     <div id="groups"></div>
@@ -618,7 +619,7 @@ function renderAttBar(){
 function renderDisc(){
  renderAttBar();
  const dd=$('dDate');
- if(dd&&!dd.value)dd.value=todayStr();
+ if(dd&&!dd.value)dd.value=lastFriday();
  $('dSummary').innerHTML=TKEYS.map(t=>`<span class="tb" style="background:${TEAMS[t].color}">${TEAMS[t].name}: ${discTotal(t)}</span>`).join('');
  $('groups').innerHTML=state.groups.map((g,gi)=>{
   const a={in:0,out:0,none:0};g.children.forEach(c=>a[c.att==='in'?'in':(c.att==='out'?'out':'none')]++);
@@ -698,13 +699,20 @@ function renderDisc(){
     $('dkt-'+gi+'-'+ci).textContent=(c.att==='out'?'غائب':effScore(c)+'/600');}});});
 }
 $('addGroup').onclick=()=>{state.groups.push({book:'',servant:'',children:[]});save();renderDisc();};
-$('dDate').onchange=()=>{state.dDate=$('dDate').value;saveQuiet();};
+$('dDate').onchange=()=>{state.dDate=$('dDate').value;saveQuiet();
+ const v=$('dDate').value;
+ if(v&&!isFriday(v))dateMsg('التاريخ ده '+arWeekday(v)+' مش جمعة. الجمعة بس — أقرب جمعة: '+fmtArDate(lastFriday()),1);
+ else dateMsg('',0);};
 
 /* متابعة التلمذة (محلي على الجهاز) */
 let FOLLOW={};
 try{const _f=JSON.parse(localStorage.getItem('awana-follow-v1')||'null');if(_f&&typeof _f==='object')FOLLOW=_f;}catch(e){FOLLOW={};}
 function saveFollowStore(){try{localStorage.setItem('awana-follow-v1',JSON.stringify(FOLLOW));}catch(e){}}
 function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function isFriday(dstr){const d=new Date(String(dstr)+'T00:00:00');return !isNaN(d)&&d.getDay()===5;}
+function arWeekday(dstr){const d=new Date(String(dstr)+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('ar-EG',{weekday:'long'});}
+function lastFriday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+7-5)%7));const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function dateMsg(txt,bad){const el=$('dDateMsg');if(!el)return;el.textContent=txt||'';el.style.color=bad?'#b71c1c':'#2e7d32';el.style.fontWeight='800';}
 function kidKey(c){if(!c.id){c.id='k'+newId().slice(0,12);try{save();}catch(e){}}return c.id;}
 function allKids(){const a=[];state.groups.forEach(g=>(g.children||[]).forEach(c=>a.push(c)));return a;}
 function isLegacyKey(k){return /^(red|green|blue|yellow):\d+$/.test(k);}
@@ -735,8 +743,9 @@ function saveFollowSession(){
  pressSaveBtn();
  let snap=null;
  try{
-  const date=(($('dDate')&&$('dDate').value)||'')||todayStr();
+  const date=(($('dDate')&&$('dDate').value)||'')||lastFriday();
   if(!validDate(date)){folMsg('التاريخ مش مظبوط ('+date+') — اختار تاريخ الجمعة من جديد',1);return;}
+  if(!isFriday(date)){dateMsg('التاريخ ده '+arWeekday(date)+' مش جمعة — الجمعة بس. أقرب جمعة: '+fmtArDate(lastFriday()),1);folMsg('التاريخ ده مش جمعة ('+arWeekday(date)+') — البرنامج يوم الجمعة بس. أقرب جمعة: '+fmtArDate(lastFriday()),1);return;}
   const kids=allKids();
   if(!kids.length){folMsg('مفيش أطفال متسجلين — ضيف أطفال في التلمذة الأول',1);return;}
   let withData=0;
@@ -1251,4 +1260,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+     </html>
