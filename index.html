@@ -627,6 +627,40 @@ $('pkReset').onclick=()=>{state.drawn=[];save();$('pkNum').innerHTML='؟';render
 function kidTaken(team,num,skipG,skipC){
  return state.groups.some((g,gi)=>g.children.some((c,ci)=>c.team===team&&+c.num===+num&&!(gi===skipG&&ci===skipC)));
 }
+function normName(s){return String(s||'').replace(/\s+/g,' ').trim().toLowerCase();}
+function groupLabel(g){return (g&&g.book?g.book:'بدون اسم')+(g&&g.servant?' — الخادم '+g.servant:'');}
+function kidNumIn(team,num,gi0,skipC){
+ const g=state.groups[gi0];if(!g)return null;
+ for(let ci=0;ci<g.children.length;ci++){
+  if(ci===skipC)continue;
+  const c=g.children[ci];
+  if(c.team===team&&+c.num===+num)return {gi:gi0,g:g,c:c};
+ }
+ return null;
+}
+function kidNumAnywhere(team,num){
+ for(let gi=0;gi<state.groups.length;gi++){
+  const g=state.groups[gi];
+  for(let ci=0;ci<g.children.length;ci++){
+   const c=g.children[ci];
+   if(c.team===team&&+c.num===+num)return {gi:gi,g:g,c:c};
+  }
+ }
+ return null;
+}
+function kidByName(team,name,skipG,skipC){
+ const nm=normName(name);if(!nm)return null;
+ for(let gi=0;gi<state.groups.length;gi++){
+  const g=state.groups[gi];
+  for(let ci=0;ci<g.children.length;ci++){
+   if(gi===skipG&&ci===skipC)continue;
+   const c=g.children[ci];
+   if(c.team!==team)continue;
+   if(normName(c.name)===nm)return {gi:gi,g:g,c:c};
+  }
+ }
+ return null;
+}
 function attStats(){
  const tot={in:0,out:0,none:0},per={};
  TKEYS.forEach(t=>per[t]={in:0,total:0});
@@ -707,7 +741,9 @@ function renderDisc(){
   save();renderDisc();});
  document.querySelectorAll('[data-knum]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knum.split(':').map(Number);const v=parseInt(i.value);const c=state.groups[gi].children[ci];
-  if(!v||v<1||kidTaken(c.team,v,gi,ci)){alert('الرقم ده موجود قبل كده أو مش صحيح');i.value=c.num;return;}
+  if(!v||v<1){alert('الرقم مش صحيح');i.value=c.num;return;}
+  const dup=kidNumIn(c.team,v,gi,ci);
+  if(dup){alert('الرقم '+v+' مستخدم في نفس المجموعة للطفل «'+(dup.c.name||'بدون اسم')+'» — اختار رقم تاني.');i.value=c.num;return;}
   c.num=v;save();});
  document.querySelectorAll('[data-knm]').forEach(i=>i.onchange=()=>{
   const [gi,ci]=i.dataset.knm.split(':').map(Number);state.groups[gi].children[ci].name=i.value.trim();save();});
@@ -948,10 +984,15 @@ function renderModal(){
 $('moAdd').onclick=()=>{
  const num=parseInt($('moNum').value);
  if(!num||num<1){alert('اكتب رقم الطفل الأول');return;}
- if(kidTaken(moTeam,num,-1,-1)){alert('الطفل ده (نفس الفريق ونفس الرقم) موجود قبل كده في مجموعة');return;}
- state.groups[moGroup].children.push({id:'k'+newId().slice(0,12),team:moTeam,num:num,name:$('moName').value.trim(),scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
+ const nm=$('moName').value.trim();
+ const byName=kidByName(moTeam,nm,-1,-1);
+ if(byName){alert('الطفل «'+nm+'» موجود قبل كده في مجموعة '+groupLabel(byName.g)+' — الفريق '+TEAMS[moTeam].name+'، رقم '+byName.c.num);return;}
+ const sameGroup=kidNumIn(moTeam,num,moGroup,-1);
+ if(sameGroup){alert('الرقم '+num+' مستخدم في نفس المجموعة للطفل «'+(sameGroup.c.name||'بدون اسم')+'» — اختار رقم تاني.');return;}
+ const elsewhere=kidNumAnywhere(moTeam,num);
+ state.groups[moGroup].children.push({id:'k'+newId().slice(0,12),team:moTeam,num:num,name:nm,scores:{tasmi3:null,kitab:null,solouk:null,hodour:null},att:null});
  save();$('moNum').value='';$('moName').value='';
- $('addToast').textContent='تمت إضافة رقم '+num+' ✓';
+ $('addToast').textContent='تمت إضافة رقم '+num+' ✓'+(elsewhere?' — الرقم ده مستخدم كمان في مجموعة '+groupLabel(elsewhere.g):'');
  renderDisc();
  try{$('moNum').focus();}catch(e){}
 };
