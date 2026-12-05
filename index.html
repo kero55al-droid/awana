@@ -305,6 +305,7 @@ input,select{font-family:inherit;font-size:15px;padding:9px 10px;border:1.5px so
     <div class="hint" id="warn-majlis"></div>
     <div class="rankbar" id="mRank"></div>
     <div class="panels" id="mPanels"></div>
+    <button class="ghostbtn" id="mReset">🧹 تصفير درجات المجلس</button>
     <div class="hint" style="text-align:center">اضغط + أو − لكل فريق. المجموع بيتحسب لوحده، والمزامنة بتبعت مجموع كل مرحلة بس.</div>
   </section>
 
@@ -731,6 +732,12 @@ $('gReset').onclick=()=>{
  syncFriBucket();
  save();renderGames();
 };
+$('mReset').onclick=()=>{
+ if(!confirm('تصفير درجات المجلس للجمعة '+arDate(chosenFri())+'؟\nالدرجات اللي في سجل الجمعات مش هتتأثر.'))return;
+ state.majlis={red:[],green:[],blue:[],yellow:[]};
+ syncFriBucket();
+ save();renderMajlis();
+};
 $('dDate').onchange=()=>{
  const v=$('dDate').value;
  if(!validDate(v)){dateMsg('التاريخ مش مظبوط — اختار الجمعة من جديد',1);return;}
@@ -977,7 +984,7 @@ function localStages(){
  TKEYS.forEach(t=>{o.games[t]=gamesTotal(t);o.disc[t]=discForDate(t,chosenFri());o.majlis[t]=majlisTotal(t);});
  return o;
 }
-function serverDevices(){return (state.shared&&state.shared.devices)||{};}
+function serverDevices(){const sh=state.shared;if(!sh||sh.fri!==friKey())return {};return sh.devices||{};}
 function stageTotalShared(st,t){
  let sum=0;const devs=serverDevices();const me=state.dev;
  Object.keys(devs).forEach(id=>{
@@ -1134,9 +1141,11 @@ function setFriday(v){
  if(v===old){state.friday=v;save();renderFriday();render();return;}
  syncFriBucket(old);
  state.friday=v;
+ state.shared={devices:{},history:(state.shared&&state.shared.history)||[],fri:v};
  loadFriBucket(v);
  save();
  renderFriday();render();
+ try{pull();}catch(e){}
 }
 function clearFridayLocal(){
  TKEYS.forEach(t=>{state.games[t]=[];state.deduct[t]=false;});
@@ -1260,9 +1269,11 @@ async function pull(){
  if(syncBusy||!navigator.onLine)return;
  syncBusy=true;updateChip();
  try{
-  const d=await rpc('awana_all',{p_key:SYNC.chan,p_epoch:friKey()});
+  const kf=friKey();
+  const d=await rpc('awana_all',{p_key:SYNC.chan,p_epoch:kf});
   if(!d||d.ok!==true)throw new Error(d&&d.err?d.err:'get');
-  state.shared={devices:d.devices||{},history:d.history||[]};
+  if(kf!==friKey()){syncBusy=false;updateChip();return;}
+  state.shared={devices:d.devices||{},history:d.history||[],fri:kf};
   state.syncAt=Date.now();lastOk=Date.now();syncErr='';saveQuiet();
   pollMs=8000;
   flushArchive();
@@ -1345,4 +1356,4 @@ startPolling();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
- </html>
+     </html>
