@@ -454,15 +454,29 @@ function onPopState(st){
  applyNav(st.k,st.gsub||'home');
 }
 /* الرجوع شغال من الناحيتين: بعد أي رجوع نلغي أي صفحة "قدام" عشان السحب من يمين الشاشة ما يرجّعكش لنفس المكان */
+let _curV=0;
+(function(){
+ const ps=history.pushState.bind(history);
+ let v=0;
+ history.pushState=function(st,title,url){
+  try{
+   if(st&&typeof st==='object'){
+    if(st.dup){st.v=_curV;}else{v++;st.v=v;_curV=v;}
+   }
+  }catch(e){}
+  return ps(st,title,url);
+ };
+})();
 function neutralizeForward(){
  try{history.pushState({k:curTab,gsub:gsub,dsub:(curTab==='disc'?dsub:undefined),dup:1},'');}catch(e){}
 }
 let _dupSkips=0;
 window.addEventListener('popstate',e=>{
  const st=e.state||{};
- onPopState(st);
- if(st.dup&&_dupSkips<3){_dupSkips++;try{history.back();}catch(err){}return;}
+ if(st.v&&st.v===_curV&&_dupSkips<3){_dupSkips++;try{history.back();}catch(err){}return;}
  _dupSkips=0;
+ if(st.v)_curV=st.v;
+ onPopState(st);
  neutralizeForward();
 });
 /* سحب لليسار يبدأ من ناحية اليمين (RTL) = رجوع خطوة زي زرار الرجوع */
