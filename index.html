@@ -638,7 +638,10 @@ $('pkNext').onclick=()=>{
  const mx=effMax();
  const pool=[];for(let n=1;n<=mx;n++)if(!state.drawn.includes(n))pool.push(n);
  if(!pool.length){$('pkNum').innerHTML='<small>كل الأرقام اتسحبت 👏</small>🎉';return;}
- const n=pool[Math.floor(Math.random()*pool.length)];
+ const last=state.drawn.length?state.drawn[state.drawn.length-1]:null;
+ let cand=pool;
+ if(last!==null){const far=pool.filter(x=>Math.abs(x-last)>1);if(far.length)cand=far;}
+ const n=cand[Math.floor(Math.random()*cand.length)];
  state.drawn.push(n);save();
  $('pkNum').innerHTML=`${n}`;
  renderPicker();};
