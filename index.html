@@ -638,13 +638,13 @@ $('pkNext').onclick=()=>{
  const mx=effMax();
  const pool=[];for(let n=1;n<=mx;n++)if(!state.drawn.includes(n))pool.push(n);
  if(!pool.length){$('pkNum').innerHTML='<small>كل الأرقام اتسحبت 👏</small>🎉';return;}
- const last=state.drawn.length?state.drawn[state.drawn.length-1]:null;
  let cand=pool;
- if(last!==null){
-  let far=0;for(const x of pool){const d=Math.abs(x-last);if(d>far)far=d;}
-  const need=Math.ceil(far*0.6);
-  const spread=pool.filter(x=>Math.abs(x-last)>=need);
-  if(spread.length)cand=spread;
+ if(state.drawn.length){
+  const ds=pool.map(x=>{let m=1e9;for(const y of state.drawn){const d=Math.abs(x-y);if(d<m)m=d;}return {x:x,d:m};});
+  let mx=0;for(const o of ds){if(o.d>mx)mx=o.d;}
+  const cut=Math.max(1,Math.ceil(mx*0.75));
+  const band=ds.filter(o=>o.d>=cut).map(o=>o.x);
+  if(band.length)cand=band;
  }
  const n=cand[Math.floor(Math.random()*cand.length)];
  state.drawn.push(n);save();
